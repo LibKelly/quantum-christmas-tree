@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="可旋转、散开和重聚的 3D 粒子圣诞树">
+<title>量子圣诞树</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#000;color:#fff0e4;--muted:#cdb9d7;--line:#d3a8ce45}
+*{box-sizing:border-box}body{margin:0}main{min-height:100svh;position:relative;display:grid;grid-template-rows:auto 1fr auto;isolation:isolate;overflow:hidden;background:#000}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.dedication{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+.greeting{position:absolute;left:66.5%;top:calc(53% + min(8vw,112px));transform:translateX(-50%);margin:0;white-space:nowrap;pointer-events:none;color:#ffe3ee;font:italic clamp(18px,2.5vw,35px)/1.2 Georgia,serif;letter-spacing:.035em;text-shadow:0 0 16px #ff98be80;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
+.greeting.is-visible{opacity:.82;visibility:visible;transition-delay:.2s,0s}
+@media(max-width:680px){.greeting{left:50%;top:calc(61.5% + min(13vw,76px))}}
+@media(prefers-reduced-motion:reduce){.greeting{transition:none}}
+header,footer{margin:0 clamp(20px,5vw,80px);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 0;font-size:14px;color:var(--muted)}
+header{border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);align-self:end}header strong{color:#ffe0a8;font-family:Georgia,serif;letter-spacing:.23em}
+section{align-self:center;pointer-events:none;padding:24px 0;margin-left:clamp(20px,7vw,120px);max-width:34vw}
+h1{font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;margin:0;font-size:clamp(44px,6.1vw,110px);line-height:1.04;letter-spacing:-.03em;font-weight:600}
+section p{color:var(--muted);line-height:1.7;margin:23px 0 26px}
+button{pointer-events:auto;color:inherit;background:#32213f;border:1px solid var(--line);padding:11px 16px;border-radius:32px;font:inherit;cursor:pointer}
+button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggle{background:#ffe0a8;color:#24152e;font-weight:700}#toggle:hover{background:#fff0ca}.controls{display:flex;flex-wrap:wrap;gap:9px}
+@media(max-width:680px){section{align-self:start;max-width:none;margin:0 20px;padding:20px 0}h1{font-size:42px}h1 br{display:none}section p{margin:8px 0 10px;font-size:14px}footer{font-size:12px}header{padding:12px 0}}
+#camera-status{min-height:1.5em;margin:12px 0 0;font-size:13px}
+@media(max-width:680px){button{padding:8px 12px;font-size:13px}#camera-status{margin-top:5px}}
+</style>
+</head>
+<body>
+<main>
+<canvas aria-hidden="true"></canvas>
+<p id="dedication" class="dedication" lang="en" aria-hidden="true">APRIL</p>
+<p id="greeting" class="greeting" lang="en" aria-hidden="true">Marry Christmas ❤️</p>
+<header><strong>NOËL</strong><span id="state" aria-live="polite">聚合态</span></header>
+<section aria-labelledby="title">
+<h1 id="title">量子<br>圣诞树</h1>
+<p>拖动旋转，点一下让粒子散开或重聚。</p>
+<div class="controls"><button id="toggle" type="button">散开粒子</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button></div><p id="camera-status" role="status"></p>
+</section>
+<footer><span>鼠标或手指拖动</span><span>空格键切换状态</span></footer>
+</main>
+<script>
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const toggle = document.querySelector('#toggle');
+const pause = document.querySelector('#pause');
+const status = document.querySelector('#state');
+const dedication = document.querySelector('#dedication');
+const greeting = document.querySelector('#greeting');
+const palettes = [
+  ['#ff8abf','#ffdaec','#ffe4b0','#fff4fb','#da9ce4'],
+  ['#a4c9ff','#d9c4ff','#8aefdc','#f1feff','#92a6ef'],
+  ['#77e4b2','#b3ffc9','#ffd688','#fff4d4','#fe7f95']
+];
+let colorSet = 0;
+let angle = .4;
+let pitch = .075;
+let spread = 0;
+let handAngle, handPitch;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let dispersed = false;
+let paused = reducedMotion;
+let drag;
+let width, height, cx, cy, scale;
+const tau = Math.PI * 2;
+const sample = () => Math.random();
+const particles = Array.from({length: 7600}, (_, i) => {
+  const angle = sample() * tau;
+  const level = sample();
+  const garland = i >= 5800 && i < 6780;
+  const trunk = i >= 6780 && i < 6900;
+  const ground = i >= 6900;
+  const ornament = i % 139 === 0 && !ground && !trunk;
+  const spin = garland ? level * tau * 4.6 : angle;
+  let radius = (.06 + level * .79) * (garland ? 1.02 : (.49 + .51 * Math.sqrt(sample())) * (.81 + .19 * Math.cos(level * 58)));
+  if (trunk) radius = .085 * Math.sqrt(sample());
+  if (ground) radius = .32 + sample() * .86;
+  return {
+    y: ground ? .99 + sample() * .035 : trunk ? .75 + level * .24 : -.98 + level * 1.8,
+    radius, spin, level, garland,
+    orbit: .30 + 1.46 * Math.sqrt(sample()),
+    lift: sample() ** 2.6 * 1.95,
+    lag: sample() * .62,
+    color: garland ? (sample() < .75 ? 2 : 3) : trunk ? 2 : (sample() * 5) | 0,
+    size: ornament ? 2.1 + sample() * 1.9 : garland ? .72 + sample() * .55 : .33 + sample() ** 3 * 1.08,
+    phase: angle
+  };
+});
+const snow = Array.from({length:125}, () => [sample(), sample(), sample(), sample()]);
+const sprites = palettes.map(colors => colors.map(color => {
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 28;
+  const paint = sprite.getContext('2d');
+  const glow = paint.createRadialGradient(14,14,0,14,14,14);
+  glow.addColorStop(0,'#ffffff');
+  glow.addColorStop(.2,color);
+  glow.addColorStop(.46,color+'70');
+  glow.addColorStop(1,color+'00');
+  paint.fillStyle=glow;
+  paint.fillRect(0,0,28,28);
+  return sprite;
+}));
+let letterPoints = [];
+function sampleLetters(fontSize) {
+  const mask = document.createElement('canvas');
+  mask.width = Math.ceil(fontSize * 4.1);
+  mask.height = Math.ceil(fontSize * 1.35);
+  const ink = mask.getContext('2d', {willReadFrequently:true});
+  ink.font = 'italic ' + fontSize + 'px Georgia, serif';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  ink.fillText(dedication.textContent, mask.width / 2, mask.height / 2);
+  const {data} = ink.getImageData(0,0,mask.width,mask.height);
+  const points = [];
+  const gap = Math.max(2.2,fontSize / 47);
+  for(let y=0;y<mask.height;y+=gap) {
+    for(let x=0;x<mask.width;x+=gap) {
+      if(data[(Math.floor(y)*mask.width+Math.floor(x))*4+3]<150) continue;
+      points.push({x:x-mask.width/2+(sample()-.5)*.65,y:y-mask.height/2+(sample()-.5)*.65,phase:sample()*tau});
+    }
+  }
+  return points;
+}
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  width = canvas.clientWidth;
+  height = canvas.clientHeight;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const mobile = width <= 680;
+  cx = width * (mobile ? .5 : .665);
+  cy = height * (mobile ? .615 : .53);
+  scale = mobile ? Math.min(width * .465,height * .265) : Math.min(width * .25,height * .36);
+  const available = mobile ? width - 32 : width * .62;
+  letterPoints = sampleLetters(Math.max(16,Math.min(158,available / 4.1)));
+}
+function switchState() {
+  dispersed = !dispersed;
+  dedication.setAttribute('aria-hidden', String(!dispersed));
+  greeting.setAttribute('aria-hidden', String(!dispersed));
+  greeting.classList.toggle('is-visible', dispersed);
+  toggle.textContent = dispersed ? '重聚成树' : '散开粒子';
+  status.textContent = dispersed ? '散射态' : '聚合态';
+}
+function syncPause() {
+  pause.textContent = paused ? '继续旋转' : '暂停旋转';
+  pause.setAttribute('aria-pressed', String(paused));
+}
+function drawStar(x,y,r) {
+  const glow = ctx.createRadialGradient(x,y,0,x,y,r*4.5);
+  glow.addColorStop(0,'#fff7da');
+  glow.addColorStop(.18,'#ffd99788');
+  glow.addColorStop(1,'#ffd99700');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x-r*4.5,y-r*4.5,r*9,r*9);
+  ctx.beginPath();
+  for(let i=0;i<10;i++) {
+    let theta = i * Math.PI / 5 - Math.PI / 2;
+    let length = i % 2 ? r * .43 : r;
+    let px=x+Math.cos(theta)*length, py=y+Math.sin(theta)*length;
+    if(i===0) ctx.moveTo(px,py);
+    else ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+  ctx.fillStyle='#fff1bf';
+  ctx.fill();
+}
+let last = 0;
+function frame(time) {
+  const dt = last ? Math.min(40, time-last) : 16;
+  last = time;
+  const follow = 1-Math.exp(-dt/140);
+  if (!drag && handAngle !== undefined) {
+    angle += (handAngle-angle)*follow;
+    pitch += (handPitch-pitch)*follow;
+  } else if (!paused && !drag) angle += dt * .00042;
+  spread += (Number(dispersed)-spread) * (1-Math.exp(-dt/240));
+  ctx.clearRect(0,0,width,height);
+  const clock = paused ? 0 : time/1000;
+  ctx.fillStyle='#ffeaf7';
+  for(const [x,y,size,speed] of snow) {
+    ctx.globalAlpha=.10+size*.42;
+    const py=(y+clock*(.007+speed*.016))%1*height;
+    ctx.fillRect(x*width,py,1+size*1.7,1+size*1.7);
+  }
+  const cos=Math.cos(angle),sin=Math.sin(angle),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const colors=palettes[colorSet];
+  const glow=sprites[colorSet];
+  for(const point of particles) {
+    const wave = reducedMotion ? spread : Math.max(0,Math.min(1,spread+(dispersed?-1:1)*point.lag*Math.sin(Math.PI*spread)*.76));
+    const accent = reducedMotion ? 0 : Math.sin(wave*Math.PI);
+    const wind = paused ? 0 : clock * (.32 + point.lag*.48);
+    const spin = point.spin + wave*(wind + 1.9) + accent*(1.6-point.level);
+    const ring = point.radius*(1-wave) + point.orbit*wave + accent*.22;
+    const x = Math.cos(spin)*ring, z = Math.sin(spin)*ring;
+    const y = point.y*(1-wave) + (.97-point.lift)*wave - accent*.27;
+    const rx=x*cos-z*sin, rz=x*sin+z*cos;
+    const ry=y*cp-rz*sp, depth=rz*cp+y*sp;
+    const lens=4.8/(4.8+depth);
+    const px=cx+rx*scale*lens,py=cy+ry*scale*lens;
+    const size=point.size*lens;
+    const sparkle = Math.sin(point.phase+clock*2.4)**2;
+    ctx.globalAlpha=(.31+.56*sparkle)*(depth>0?.76:1)*(1-wave*.39);
+    if(point.garland) ctx.globalAlpha=(.65+.31*sparkle)*(1-wave*.67);
+    if(size>1.35) ctx.drawImage(glow[point.color],px-size*3,py-size*3,size*6,size*6);
+    else {
+      ctx.fillStyle=colors[point.color];
+      ctx.fillRect(px,py,size,size);
+    }
+  }
+  ctx.globalAlpha=1-spread*.94;
+  drawStar(cx,cy-scale*1.03*cp,Math.max(9,scale*.071));
+  const halo = ctx.createRadialGradient(cx,cy+scale*.96,0,cx,cy+scale*.96,scale*.32);
+  halo.addColorStop(0,'#ffacd685');
+  halo.addColorStop(1,'#ff91c800');
+  ctx.save();
+  ctx.translate(cx,cy+scale*.96);
+  ctx.scale(1,.30);
+  ctx.translate(-cx,-(cy+scale*.96));
+  ctx.globalAlpha=.22+spread*.7;
+  ctx.fillStyle=halo;
+  ctx.fillRect(cx-scale*.32,cy+scale*.64,scale*.64,scale*.64);
+  ctx.restore();
+  const nameOpacity = Math.max(0,(spread-.24)/.76);
+  if(nameOpacity>0) {
+    ctx.fillStyle='#fff2cb';
+    for(const point of letterPoints) {
+      const shimmer=.5+.5*Math.sin(point.phase+clock*2.4);
+      const x=cx+point.x, y=cy+point.y;
+      ctx.globalAlpha=nameOpacity*(.24+.42*shimmer);
+      if(shimmer>.975) ctx.drawImage(glow[2],x-2.2,y-2.2,4.4,4.4);
+      else ctx.fillRect(x,y,.9+.55*shimmer,.9+.55*shimmer);
+    }
+  }
+  ctx.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+canvas.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  drag={id:event.pointerId,startX:event.clientX,startY:event.clientY,angle,pitch};
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (drag?.id !== event.pointerId) return;
+  angle=drag.angle+(event.clientX-drag.startX)*.012;
+  pitch=Math.max(-.43,Math.min(.43,drag.pitch+(event.clientY-drag.startY)*.004));
+});
+canvas.addEventListener('pointerup', event => {
+  if (drag?.id !== event.pointerId) return;
+  if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<7) switchState();
+  drag=undefined;
+});
+canvas.addEventListener('lostpointercapture', () => { drag=undefined; });
+toggle.addEventListener('click',switchState);
+document.querySelector('#palette').addEventListener('click', () => { colorSet=(colorSet+1)%palettes.length; });
+pause.addEventListener('click', () => { paused=!paused; syncPause(); });
+const cameraButton = document.querySelector('#camera');
+const cameraStatus = document.querySelector('#camera-status');
+const cameraVideo = document.createElement('video');
+cameraVideo.muted = true;
+cameraVideo.playsInline = true;
+let stream, tracker, handFrame;
+let previousVideoTime = -1, lastGestureTime = 0, steadySince = 0, previousGesture;
+function stopCamera() {
+  cancelAnimationFrame(handFrame);
+  stream?.getTracks().forEach(track => track.stop());
+  stream = undefined;
+  cameraVideo.srcObject = null;
+  handAngle = undefined;
+  previousGesture = undefined;
+  previousVideoTime = -1;
+  lastGestureTime = 0;
+  cameraButton.textContent = '开启手势';
+  cameraButton.setAttribute('aria-pressed','false');
+  cameraStatus.textContent = '';
+}
+function classifyHand(points) {
+  const distance = (a,b) => Math.hypot(points[a].x-points[b].x, points[a].y-points[b].y, points[a].z-points[b].z);
+  const extended = [[8,6],[12,10],[16,14],[20,18]].filter(([tip,joint]) => distance(tip,0) > distance(joint,0)*1.12).length;
+  return extended >= 4 ? 'open' : extended <= 1 ? 'closed' : undefined;
+}
+function trackHand(time) {
+  if (!stream) return;
+  if(time-lastGestureTime >= 48 && cameraVideo.readyState >= 2 && cameraVideo.currentTime !== previousVideoTime) {
+    lastGestureTime = time;
+    previousVideoTime = cameraVideo.currentTime;
+    const [points] = tracker.detectForVideo(cameraVideo,time).landmarks;
+    if (points) {
+      if(handAngle === undefined) handAngle = angle;
+      handAngle = angle + Math.atan2(Math.sin((.5-points[9].x)*4-angle), Math.cos((.5-points[9].x)*4-angle));
+      handPitch = Math.max(-.36,Math.min(.36,(points[9].y-.5)*1.15));
+    } else handAngle = undefined;
+    const gesture = points && classifyHand(points);
+    if(gesture !== previousGesture) {
+      previousGesture = gesture;
+      steadySince = time;
+    }
+    if(gesture && time-steadySince >= 180 && (gesture==='open') !== dispersed) switchState();
+  }
+  handFrame = requestAnimationFrame(trackHand);
+}
+cameraButton.addEventListener('click', async () => {
+  if (stream) {
+    stopCamera();
+    return;
+  }
+  cameraButton.disabled = true;
+  cameraStatus.textContent = '正在启动摄像头和手势识别…';
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('camera unavailable');
+    stream = await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
+    const activeStream = stream;
+    stream.getVideoTracks()[0].addEventListener('ended',stopCamera,{once:true});
+    if (!tracker) {
+      const sdk = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+      const {FilesetResolver,HandLandmarker} = await import(sdk+'/vision_bundle.mjs');
+      tracker = await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(sdk+'/wasm'),{
+        baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},
+        runningMode:'VIDEO',
+        numHands:1
+      });
+    }
+    if (stream !== activeStream) return;
+    cameraVideo.srcObject = stream;
+    await cameraVideo.play();
+    cameraButton.textContent = '关闭手势';
+    cameraButton.setAttribute('aria-pressed','true');
+    cameraStatus.textContent = '张开手掌散开 · 握拳重聚 · 移动手掌旋转';
+    handFrame = requestAnimationFrame(trackHand);
+  } catch (error) {
+    stopCamera();
+    cameraStatus.textContent = error.name === 'NotAllowedError'
+      ? '摄像头权限未开启，请在浏览器地址栏允许后重试。'
+      : '手势未能开启，请检查摄像头是否可用以及网络连接。';
+  } finally {
+    cameraButton.disabled = false;
+  }
+});
+window.addEventListener('pagehide',stopCamera);
+document.addEventListener('keydown', event => {
+  if(event.code==='Space' && !event.repeat && event.target===document.body) {
+    event.preventDefault();
+    switchState();
+  }
+});
+window.addEventListener('resize',resize);
+resize();
+syncPause();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
