@@ -8,26 +8,29 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap">
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#000;color:#fff0e4;--muted:#cdb9d7;--line:#d3a8ce45}
-*{box-sizing:border-box}body{margin:0}main{min-height:100svh;position:relative;display:grid;grid-template-rows:auto 1fr auto;isolation:isolate;overflow:hidden;background:#000}
+*{box-sizing:border-box}body{margin:0}main{min-height:100svh;position:relative;display:grid;grid-template-rows:auto auto minmax(310px,1fr) auto;isolation:isolate;overflow:hidden;background:#000}
 canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 .dedication{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 .greeting{position:absolute;z-index:1;left:var(--greeting-x,66.5%);top:var(--greeting-y,68%);transform:translate(-50%,-50%);margin:0;white-space:nowrap;pointer-events:none;color:#fff0ef;font:italic clamp(20px,2.7vw,37px)/1.2 Georgia,serif;letter-spacing:.025em;text-shadow:0 1px 8px #000,0 0 20px #ff9ac3a0;opacity:0;visibility:hidden;transition:opacity .26s ease,visibility 0s .26s}
 .greeting.is-visible{opacity:1;visibility:visible;transition-delay:0s}
 @media(prefers-reduced-motion:reduce){.greeting{transition:none}}
 header,footer{margin:0 clamp(20px,5vw,80px);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 0;font-size:14px;color:var(--muted)}
-header{border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);align-self:end}header strong{color:#ffe0a8;font-family:Georgia,serif;letter-spacing:.23em}
-section{align-self:center;pointer-events:none;padding:24px 0;margin-left:clamp(20px,7vw,120px);max-width:34vw}
-h1{font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;margin:0;font-size:clamp(44px,6.1vw,110px);line-height:1.04;letter-spacing:-.03em;font-weight:600}
-section p{color:var(--muted);line-height:1.7;margin:23px 0 26px}
-button,.music-link{pointer-events:auto;color:inherit;background:#32213f;border:1px solid var(--line);padding:11px 16px;border-radius:32px;font:inherit;cursor:pointer}
-button:hover,button:focus-visible,.music-link:hover,.music-link:focus-visible{border-color:#ffd993;outline-offset:4px}#toggle{background:#ffe0a8;color:#24152e;font-weight:700}#toggle:hover{background:#fff0ca}.controls{display:flex;flex-wrap:wrap;gap:9px}
-@media(max-width:680px){section{align-self:start;max-width:none;margin:0 20px;padding:20px 0}h1{font-size:42px}h1 br{display:none}section p{margin:8px 0 10px;font-size:14px}footer{font-size:12px}header{padding:12px 0}}
+header{border-bottom:1px solid var(--line);padding-block:10px}
+footer{grid-row:4;border-top:1px solid var(--line);padding-block:12px}
+section{grid-row:2;justify-self:center;align-self:start;width:min(100%,850px);padding:12px 18px 4px;text-align:center;pointer-events:none}
+h1{margin:0;font-size:clamp(29px,4vw,50px);line-height:1.04}
+section p{color:var(--muted);line-height:1.45;margin:8px 0 11px;font-size:14px}
+button{pointer-events:auto;color:inherit;background:#32213f;border:1px solid var(--line);padding:8px 13px;border-radius:32px;font:inherit;font-size:14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}
+#toggle{background:#ffe0a8;color:#24152e;font-weight:700}
+#toggle:hover{background:#fff0ca}
+.controls{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+@media(max-width:680px){header,footer{margin-inline:14px;font-size:12px}section{padding-inline:12px}button{padding:7px 10px;font-size:12px}}
 #left-greeting{position:absolute;left:68%;top:47%;transform:translateY(-50%) translateX(18px);opacity:0;visibility:hidden;pointer-events:none;color:#fff0da;font:italic clamp(28px,5.5vw,90px)/1 Georgia,serif;text-shadow:0 0 28px #ffacb78c;transition:opacity .55s,transform .65s,visibility 0s .55s}
 #left-greeting.is-visible{opacity:1;visibility:visible;transform:translateY(-50%);transition-delay:.18s,.18s,0s}
 @media(max-width:680px){#left-greeting{left:62%;top:65%;font-size:clamp(22px,6vw,42px)}}
 #hand-preview{position:absolute;right:clamp(16px,4vw,56px);bottom:58px;width:clamp(85px,15vw,170px);border:1px solid #e9a5ca66;border-radius:12px;background:#151017;transform:scaleX(-1);pointer-events:none;opacity:.82}
-#camera-status{min-height:1.5em;margin:12px 0 0;font-size:13px}
-@media(max-width:680px){button{padding:8px 12px;font-size:13px}#camera-status{margin-top:5px}}
+#camera-status{min-height:1.4em;margin:5px 0 0;font-size:12px}
 main{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",system-ui,sans-serif}
 header strong{color:#ffe0c1;font-family:inherit;font-size:clamp(12px,2.5vw,19px);font-weight:750;letter-spacing:.025em}
 h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
@@ -48,7 +51,7 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 <p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
 <header><strong lang="en">Let’s enter the world of Christmas</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
-<h1 id="title" lang="en">Christmas <br>tree</h1>
+<h1 id="title" lang="en">Christmas tree</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
 <div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">播放音乐</button><button id="hearts" type="button" hidden>下爱心雨</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
@@ -58,6 +61,8 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 <script>
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
+const layoutSection=document.querySelector('section');
+const layoutFooter=document.querySelector('footer');
 const toggle = document.querySelector('#toggle');
 const pause = document.querySelector('#pause');
 const status = document.querySelector('#state');
@@ -195,10 +200,14 @@ function resize() {
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const mobile = width <= 680;
-  baseX = width * (mobile ? .5 : .665);
-  baseY = height * (mobile ? .65 : .53);
-  baseScale = mobile ? Math.min(width * .465,height * .215) : Math.min(width * .25,height * .36);
-  const available = mobile ? width - 32 : width * .62;
+  const canvasY = canvas.getBoundingClientRect().top;
+  const stageTop = layoutSection.getBoundingClientRect().bottom-canvasY;
+  const stageBottom = layoutFooter.getBoundingClientRect().top-canvasY;
+  const stageHeight = stageBottom-stageTop;
+  baseX = width*.5;
+  baseY = stageTop+stageHeight*.53;
+  baseScale = Math.min(width*(mobile?.46:.30),stageHeight*.39);
+  const available = mobile ? width-32 : width*.69;
   const fontSize = Math.max(16,Math.min(158,available / 4.1));
   letterPoints = sampleLetters(fontSize);
   greeting.style.setProperty('--greeting-x',baseX+'px');
@@ -450,7 +459,7 @@ function frame(time) {
   opening += (Number(stage !== 'gift')-opening)*(1-Math.exp(-dt/300));
   globe += (Number(stage === 'gift' || stage === 'globe')-globe)*(1-Math.exp(-dt/(stage==='globe' ? 430 : 960)));
   left += (Number(stage === 'finale' && !dispersed)-left)*(1-Math.exp(-dt/440));
-  cx = baseX + ((width <= 680 ? width*.34 : width*.48)-baseX)*left;
+  cx = baseX + ((width <= 680 ? width*.31 : width*.36)-baseX)*left;
   cy = baseY;
   scale = baseScale*(1-globe*.56);
   ctx.clearRect(0,0,width,height);
@@ -862,6 +871,8 @@ document.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('resize',resize);
+const layoutObserver = new ResizeObserver(resize);
+layoutObserver.observe(layoutSection);
 resize();
 document.fonts?.load('72px "Pinyon Script"','APRIL').then(fonts => {
   if (!fonts.length) return;
