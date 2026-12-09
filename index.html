@@ -50,7 +50,7 @@ main:has(#soundtrack:not([hidden])) #hand-preview{bottom:300px}
 <p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
 <header><strong lang="en">Let’s enter the world of Christmas</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
-<h1 id="title">量子<br>圣诞树</h1>
+<h1 id="title" lang="en">Christmas <br>tree</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
 <div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">开启声音</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
@@ -82,6 +82,7 @@ let pitch = .075;
 let spread = 0;
 let stage = 'gift';
 let decorations = 0;
+let decorationTimer;
 let opening = 0, globe = 1, left = 0;
 let baseX, baseY, baseScale;
 const ornamentDesigns = [
@@ -102,7 +103,7 @@ const ornaments = ornamentDesigns.map(([label,color,path], index) => {
 const chapters = {
   gift: ['礼物盒','打开礼物盒','比耶打开礼物盒，也可以点击开盒。'],
   globe: ['水晶球','召唤圣诞树','张开手掌，或点击召唤圣诞树。'],
-  decorate: ['装饰圣诞树','挂上装饰','伸出食指，向镜头轻点一次挂一件，收回后再点。'],
+  decorate: ['装饰圣诞树','挂上装饰','点一次按钮，或用食指向镜头轻点一次，装饰就会逐个亮起。'],
   slide: ['圣诞快乐','把树移向左边','手掌轻扫向左，或移到预览左侧短暂停留。'],
   finale: ['圣诞快乐','散开粒子','张开手掌散开粒子，握拳让它们重聚。']
 };
@@ -208,6 +209,8 @@ function syncStory() {
   const [label, action, hint] = chapters[stage];
   status.textContent = dispersed ? '散射态' : stage === 'decorate' ? decorations ? ornaments[decorations-1].label + ' · ' + decorations + ' / ' + ornaments.length : '0 / ' + ornaments.length + ' 件装饰' : label;
   toggle.textContent = dispersed ? '重聚成树' : action;
+  toggle.disabled = stage === 'decorate' && decorationTimer !== undefined;
+  if (toggle.disabled) toggle.textContent = '正在挂装饰…';
   instruction.textContent = hint;
   dedication.setAttribute('aria-hidden', String(!dispersed));
   greeting.setAttribute('aria-hidden', String(!dispersed));
@@ -216,17 +219,34 @@ function syncStory() {
   leftGreeting.setAttribute('aria-hidden', String(!showLeft));
   leftGreeting.classList.toggle('is-visible', showLeft);
 }
+function decorateTree() {
+  if (decorationTimer !== undefined) return;
+  function hangNext() {
+    ornaments[decorations++].born = performance.now();
+    decorationTimer = setTimeout(() => {
+      if (decorations < ornaments.length) {
+        hangNext();
+      } else {
+        decorationTimer = undefined;
+        stage = 'slide';
+        syncStory();
+      }
+    },850);
+    syncStory();
+  }
+  hangNext();
+}
 function advanceStory() {
   if (stage === 'gift') stage = 'globe';
   else if (stage === 'globe') stage = 'decorate';
-  else if (stage === 'decorate') {
-    ornaments[decorations++].born = performance.now();
-    if (decorations === ornaments.length) stage = 'slide';
-  } else if (stage === 'slide') stage = 'finale';
+  else if (stage === 'decorate') decorateTree();
+  else if (stage === 'slide') stage = 'finale';
   else dispersed = !dispersed;
   syncStory();
 }
 document.querySelector('#reset').addEventListener('click', () => {
+  clearTimeout(decorationTimer);
+  decorationTimer = undefined;
   stage = 'gift';
   decorations = 0;
   dispersed = false;
