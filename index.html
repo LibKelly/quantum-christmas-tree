@@ -22,6 +22,9 @@ section p{color:var(--muted);line-height:1.7;margin:23px 0 26px}
 button{pointer-events:auto;color:inherit;background:#32213f;border:1px solid var(--line);padding:11px 16px;border-radius:32px;font:inherit;cursor:pointer}
 button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggle{background:#ffe0a8;color:#24152e;font-weight:700}#toggle:hover{background:#fff0ca}.controls{display:flex;flex-wrap:wrap;gap:9px}
 @media(max-width:680px){section{align-self:start;max-width:none;margin:0 20px;padding:20px 0}h1{font-size:42px}h1 br{display:none}section p{margin:8px 0 10px;font-size:14px}footer{font-size:12px}header{padding:12px 0}}
+#left-greeting{position:absolute;left:68%;top:47%;transform:translateY(-50%) translateX(18px);opacity:0;visibility:hidden;pointer-events:none;color:#fff0da;font:italic clamp(28px,5.5vw,90px)/1 Georgia,serif;text-shadow:0 0 28px #ffacb78c;transition:opacity .55s,transform .65s,visibility 0s .55s}
+#left-greeting.is-visible{opacity:1;visibility:visible;transform:translateY(-50%);transition-delay:.18s,.18s,0s}
+@media(max-width:680px){#left-greeting{left:62%;top:65%;font-size:clamp(22px,6vw,42px)}}
 #camera-status{min-height:1.5em;margin:12px 0 0;font-size:13px}
 @media(max-width:680px){button{padding:8px 12px;font-size:13px}#camera-status{margin-top:5px}}
 </style>
@@ -31,13 +34,14 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 <canvas aria-hidden="true"></canvas>
 <p id="dedication" class="dedication" lang="en" aria-hidden="true">APRIL</p>
 <p id="greeting" class="greeting" lang="en" aria-hidden="true">Marry Christmas ❤️</p>
-<header><strong>NOËL</strong><span id="state" aria-live="polite">聚合态</span></header>
+<p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
+<header><strong>NOËL</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
 <h1 id="title">量子<br>圣诞树</h1>
-<p>拖动旋转，点一下让粒子散开或重聚。</p>
-<div class="controls"><button id="toggle" type="button">散开粒子</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button></div><p id="camera-status" role="status"></p>
+<p id="instruction">打开礼物盒，看看里面藏着什么。</p>
+<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
-<footer><span>鼠标或手指拖动</span><span>空格键切换状态</span></footer>
+<footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
 </main>
 <script>
 const canvas = document.querySelector('canvas');
@@ -46,6 +50,8 @@ const toggle = document.querySelector('#toggle');
 const pause = document.querySelector('#pause');
 const status = document.querySelector('#state');
 const dedication = document.querySelector('#dedication');
+const instruction = document.querySelector('#instruction');
+const leftGreeting = document.querySelector('#left-greeting');
 const greeting = document.querySelector('#greeting');
 const palettes = [
   ['#ff8abf','#ffdaec','#ffe4b0','#fff4fb','#da9ce4'],
@@ -56,6 +62,22 @@ let colorSet = 0;
 let angle = .4;
 let pitch = .075;
 let spread = 0;
+let stage = 'gift';
+let decorations = 0;
+let opening = 0, globe = 1, left = 0;
+let baseX, baseY, baseScale;
+const ornaments = Array.from({length: 8}, (_, index) => {
+  const y = -.58 + index * .169;
+  const phi = index * 2.39996;
+  return {y, x: Math.cos(phi) * (y+.99)*.42, z:Math.sin(phi)*(y+.99)*.42,color:index%5};
+});
+const chapters = {
+  gift: ['礼物盒','打开礼物盒','打开礼物盒，看看里面藏着什么。'],
+  globe: ['水晶球','召唤圣诞树','张开手掌，或点击召唤圣诞树。'],
+  decorate: ['装饰圣诞树','挂上装饰','每捏合一次拇指和食指，或点击一次，挂上一件装饰。'],
+  slide: ['圣诞快乐','把树移向左边','手掌往左挥，或向左拖动树。'],
+  finale: ['圣诞快乐','散开粒子','张开手掌散开粒子，握拳让它们重聚。']
+};
 let handAngle, handPitch;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dispersed = false;
@@ -129,19 +151,100 @@ function resize() {
   canvas.height = Math.round(height * dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const mobile = width <= 680;
-  cx = width * (mobile ? .5 : .665);
-  cy = height * (mobile ? .615 : .53);
-  scale = mobile ? Math.min(width * .465,height * .265) : Math.min(width * .25,height * .36);
+  baseX = width * (mobile ? .5 : .665);
+  baseY = height * (mobile ? .65 : .53);
+  baseScale = mobile ? Math.min(width * .465,height * .215) : Math.min(width * .25,height * .36);
   const available = mobile ? width - 32 : width * .62;
   letterPoints = sampleLetters(Math.max(16,Math.min(158,available / 4.1)));
 }
-function switchState() {
-  dispersed = !dispersed;
+function syncStory() {
+  const [label, action, hint] = chapters[stage];
+  status.textContent = dispersed ? '散射态' : stage === 'decorate' ? decorations + ' / ' + ornaments.length + ' 件装饰' : label;
+  toggle.textContent = dispersed ? '重聚成树' : action;
+  instruction.textContent = hint;
   dedication.setAttribute('aria-hidden', String(!dispersed));
   greeting.setAttribute('aria-hidden', String(!dispersed));
   greeting.classList.toggle('is-visible', dispersed);
-  toggle.textContent = dispersed ? '重聚成树' : '散开粒子';
-  status.textContent = dispersed ? '散射态' : '聚合态';
+  const showLeft = stage === 'finale' && !dispersed;
+  leftGreeting.setAttribute('aria-hidden', String(!showLeft));
+  leftGreeting.classList.toggle('is-visible', showLeft);
+}
+function advanceStory() {
+  if (stage === 'gift') stage = 'globe';
+  else if (stage === 'globe') stage = 'decorate';
+  else if (stage === 'decorate') {
+    decorations++;
+    if (decorations === ornaments.length) stage = 'slide';
+  } else if (stage === 'slide') stage = 'finale';
+  else dispersed = !dispersed;
+  syncStory();
+}
+document.querySelector('#reset').addEventListener('click', () => {
+  stage = 'gift';
+  decorations = 0;
+  dispersed = false;
+  syncStory();
+});
+function drawGift(x,y,r,open) {
+  ctx.save();
+  ctx.translate(x,y+r*.24);
+  ctx.globalAlpha=1-open;
+  ctx.shadowBlur=r*.3;
+  ctx.shadowColor='#e94d88';
+  const wrap=ctx.createLinearGradient(-r,0,r,r);
+  wrap.addColorStop(0,'#a72b57');
+  wrap.addColorStop(.55,'#5f1035');
+  wrap.addColorStop(1,'#340a21');
+  ctx.fillStyle=wrap;
+  ctx.fillRect(-r*.72,-r*.14,r*1.44,r*.88);
+  ctx.shadowBlur=0;
+  ctx.fillStyle='#f8bc8d';
+  ctx.fillRect(-r*.09,-r*.14,r*.18,r*.88);
+  ctx.translate(-open*r*.72,-open*r*1.28);
+  ctx.rotate(-open*.9);
+  ctx.fillStyle='#c34b72';
+  ctx.fillRect(-r*.8,-r*.37,r*1.6,r*.28);
+  ctx.fillStyle='#ffd3a1';
+  ctx.fillRect(-r*.105,-r*.37,r*.21,r*.28);
+  ctx.strokeStyle='#ffd3a1';
+  ctx.lineWidth=r*.032;
+  ctx.beginPath();
+  ctx.moveTo(0,-r*.36);
+  ctx.bezierCurveTo(-r*.95,-r*.5,-r*.53,-r*1.13,0,-r*.36);
+  ctx.bezierCurveTo(r*.53,-r*1.13,r*.95,-r*.5,0,-r*.36);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawGlobe(x,y,r,alpha,clock) {
+  ctx.save();
+  ctx.globalAlpha=alpha;
+  ctx.translate(x,y);
+  const glass=ctx.createRadialGradient(-r*.38,-r*.45,0,0,0,r);
+  glass.addColorStop(0,'#304469');
+  glass.addColorStop(.72,'#111b31');
+  glass.addColorStop(1,'#677c9c');
+  ctx.fillStyle=glass;
+  ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fill();
+  ctx.save();ctx.clip();
+  ctx.fillStyle='#d5e4fa';
+  ctx.beginPath();
+  ctx.moveTo(-r,r*.61);
+  ctx.quadraticCurveTo(-r*.38,r*.19,r*.13,r*.62);
+  ctx.quadraticCurveTo(r*.7,r*.34,r,r*.51);
+  ctx.lineTo(r,r);ctx.lineTo(-r,r);ctx.fill();
+  ctx.fillStyle='#f9f6ff';
+  for(const [sx,sy,size,speed] of snow) {
+    const px=(sx-.5)*2*r,py=((sy+clock*.06*(1+speed))%1-.5)*2*r;
+    ctx.fillRect(px,py,.75+size*1.8,.75+size*1.8);
+  }
+  ctx.restore();
+  ctx.strokeStyle='#fff2fcaa';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.stroke();
+  ctx.strokeStyle='#ffffff70';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(0,0,r*.88,Math.PI*1.13,Math.PI*1.52);ctx.stroke();
+  ctx.fillStyle='#57283a';ctx.fillRect(-r*.65,r*.88,r*1.3,r*.19);
+  ctx.fillStyle='#dca97c';ctx.fillRect(-r*.74,r*1.04,r*1.48,r*.11);
+  ctx.restore();
 }
 function syncPause() {
   pause.textContent = paused ? '继续旋转' : '暂停旋转';
@@ -176,6 +279,12 @@ function frame(time) {
     pitch += (handPitch-pitch)*follow;
   } else if (!paused && !drag) angle += dt * .00042;
   spread += (Number(dispersed)-spread) * (1-Math.exp(-dt/240));
+  opening += (Number(stage !== 'gift')-opening)*(1-Math.exp(-dt/300));
+  globe += (Number(stage === 'gift' || stage === 'globe')-globe)*(1-Math.exp(-dt/430));
+  left += (Number(stage === 'finale' && !dispersed)-left)*(1-Math.exp(-dt/440));
+  cx = baseX + ((width <= 680 ? width*.34 : width*.48)-baseX)*left;
+  cy = baseY;
+  scale = baseScale*(1-globe*.56);
   ctx.clearRect(0,0,width,height);
   const clock = paused ? 0 : time/1000;
   ctx.fillStyle='#ffeaf7';
@@ -184,6 +293,9 @@ function frame(time) {
     const py=(y+clock*(.007+speed*.016))%1*height;
     ctx.fillRect(x*width,py,1+size*1.7,1+size*1.7);
   }
+  if(opening < .995) drawGift(baseX,baseY,baseScale*.56,opening);
+  if(opening*globe > .005) drawGlobe(baseX,baseY,baseScale*.71,opening*globe,clock);
+  const sceneAlpha = opening;
   const cos=Math.cos(angle),sin=Math.sin(angle),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const colors=palettes[colorSet];
   const glow=sprites[colorSet];
@@ -201,15 +313,26 @@ function frame(time) {
     const px=cx+rx*scale*lens,py=cy+ry*scale*lens;
     const size=point.size*lens;
     const sparkle = Math.sin(point.phase+clock*2.4)**2;
-    ctx.globalAlpha=(.31+.56*sparkle)*(depth>0?.76:1)*(1-wave*.39);
-    if(point.garland) ctx.globalAlpha=(.65+.31*sparkle)*(1-wave*.67);
+    ctx.globalAlpha=sceneAlpha*(.31+.56*sparkle)*(depth>0?.76:1)*(1-wave*.39);
+    if(point.garland) ctx.globalAlpha=sceneAlpha*(.65+.31*sparkle)*(1-wave*.67);
     if(size>1.35) ctx.drawImage(glow[point.color],px-size*3,py-size*3,size*6,size*6);
     else {
       ctx.fillStyle=colors[point.color];
       ctx.fillRect(px,py,size,size);
     }
   }
-  ctx.globalAlpha=1-spread*.94;
+  for (const [index, ornament] of ornaments.slice(0, decorations).entries()) {
+    const depth=ornament.x*sin+ornament.z*cos;
+    const lens=4.8/(4.8+depth);
+    const x=cx+(ornament.x*cos-ornament.z*sin)*scale*lens;
+    const y=cy+(ornament.y*cp-depth*sp)*scale*lens;
+    const size=Math.max(8,scale*.067)*lens*(.9+.1*Math.sin(clock*2+index));
+    ctx.globalAlpha=sceneAlpha*(1-spread)*(.8+.2*Math.sin(clock*3+index)**2);
+    ctx.drawImage(glow[ornament.color],x-size,y-size,size*2,size*2);
+    ctx.fillStyle=colors[ornament.color];
+    ctx.beginPath();ctx.arc(x,y,size*.23,0,tau);ctx.fill();
+  }
+  ctx.globalAlpha=sceneAlpha*(1-spread*.94);
   drawStar(cx,cy-scale*1.03*cp,Math.max(9,scale*.071));
   const halo = ctx.createRadialGradient(cx,cy+scale*.96,0,cx,cy+scale*.96,scale*.32);
   halo.addColorStop(0,'#ffacd685');
@@ -218,7 +341,7 @@ function frame(time) {
   ctx.translate(cx,cy+scale*.96);
   ctx.scale(1,.30);
   ctx.translate(-cx,-(cy+scale*.96));
-  ctx.globalAlpha=.22+spread*.7;
+  ctx.globalAlpha=sceneAlpha*(1-globe)*(.22+spread*.7);
   ctx.fillStyle=halo;
   ctx.fillRect(cx-scale*.32,cy+scale*.64,scale*.64,scale*.64);
   ctx.restore();
@@ -248,11 +371,11 @@ canvas.addEventListener('pointermove', event => {
 });
 canvas.addEventListener('pointerup', event => {
   if (drag?.id !== event.pointerId) return;
-  if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<7) switchState();
+  if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<7 || (stage === 'slide' && event.clientX-drag.startX < -42)) advanceStory();
   drag=undefined;
 });
 canvas.addEventListener('lostpointercapture', () => { drag=undefined; });
-toggle.addEventListener('click',switchState);
+toggle.addEventListener('click',advanceStory);
 document.querySelector('#palette').addEventListener('click', () => { colorSet=(colorSet+1)%palettes.length; });
 pause.addEventListener('click', () => { paused=!paused; syncPause(); });
 const cameraButton = document.querySelector('#camera');
@@ -262,6 +385,7 @@ cameraVideo.muted = true;
 cameraVideo.playsInline = true;
 let stream, tracker, handFrame;
 let previousVideoTime = -1, lastGestureTime = 0, steadySince = 0, previousGesture;
+let gestureUsed = false, swipeX, swipeAt = 0;
 function stopCamera() {
   cancelAnimationFrame(handFrame);
   stream?.getTracks().forEach(track => track.stop());
@@ -277,6 +401,7 @@ function stopCamera() {
 }
 function classifyHand(points) {
   const distance = (a,b) => Math.hypot(points[a].x-points[b].x, points[a].y-points[b].y, points[a].z-points[b].z);
+  if (distance(4,8) < distance(0,9)*.30 && distance(12,0) > distance(10,0)*1.08) return 'pinch';
   const extended = [[8,6],[12,10],[16,14],[20,18]].filter(([tip,joint]) => distance(tip,0) > distance(joint,0)*1.12).length;
   return extended >= 4 ? 'open' : extended <= 1 ? 'closed' : undefined;
 }
@@ -292,11 +417,24 @@ function trackHand(time) {
       handPitch = Math.max(-.36,Math.min(.36,(points[9].y-.5)*1.15));
     } else handAngle = undefined;
     const gesture = points && classifyHand(points);
+    if (stage === 'slide' && points) {
+      const mirroredX = 1-points[9].x;
+      if (swipeX === undefined || time-swipeAt > 430 || mirroredX > swipeX) {
+        swipeX = mirroredX;
+        swipeAt = time;
+      }
+      if (swipeX-mirroredX > .22) advanceStory();
+    } else swipeX = undefined;
     if(gesture !== previousGesture) {
+      gestureUsed = false;
       previousGesture = gesture;
       steadySince = time;
     }
-    if(gesture && time-steadySince >= 180 && (gesture==='open') !== dispersed) switchState();
+    if (gesture && !gestureUsed && time-steadySince >= 170) {
+      if ((stage === 'globe' && gesture === 'open') || (stage === 'decorate' && gesture === 'pinch') ||
+          (stage === 'finale' && ((gesture === 'open' && !dispersed) || (gesture === 'closed' && dispersed)))) advanceStory();
+      gestureUsed = true;
+    }
   }
   handFrame = requestAnimationFrame(trackHand);
 }
@@ -326,7 +464,7 @@ cameraButton.addEventListener('click', async () => {
     await cameraVideo.play();
     cameraButton.textContent = '关闭手势';
     cameraButton.setAttribute('aria-pressed','true');
-    cameraStatus.textContent = '张开手掌散开 · 握拳重聚 · 移动手掌旋转';
+    cameraStatus.textContent = '摄像头已开启 · 按当前场景提示做手势';
     handFrame = requestAnimationFrame(trackHand);
   } catch (error) {
     stopCamera();
@@ -341,11 +479,12 @@ window.addEventListener('pagehide',stopCamera);
 document.addEventListener('keydown', event => {
   if(event.code==='Space' && !event.repeat && event.target===document.body) {
     event.preventDefault();
-    switchState();
+    advanceStory();
   }
 });
 window.addEventListener('resize',resize);
 resize();
+syncStory();
 syncPause();
 requestAnimationFrame(frame);
 </script>
