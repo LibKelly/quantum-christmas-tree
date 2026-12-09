@@ -32,6 +32,10 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 main{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",system-ui,sans-serif}
 header strong{color:#ffe0c1;font-family:inherit;font-size:clamp(12px,2.5vw,19px);font-weight:750;letter-spacing:.025em}
 h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
+#soundtrack{position:absolute;right:clamp(12px,3vw,42px);bottom:60px;z-index:2;width:min(300px,calc(100% - 24px));padding:8px 10px 10px;border:1px solid #e8b2d766;border-radius:12px;background:#120c1a;color:#ffe6f0;font-size:13px}
+#soundtrack iframe{display:block;border:0;width:100%;height:200px;margin:7px 0}
+#soundtrack a{color:#ffe0a8}
+main:has(#soundtrack:not([hidden])) #hand-preview{bottom:320px}
 </style>
 </head>
 <body>
@@ -45,9 +49,14 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 <section aria-labelledby="title">
 <h1 id="title">量子<br>圣诞树</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
-<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">播放音乐</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
+<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">播放 Santa Tell Me</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
 <footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
+<aside id="soundtrack" hidden aria-label="背景音乐播放器">
+  <span>Ariana Grande · Santa Tell Me</span>
+  <div id="soundtrack-player"></div>
+  <a href="https://www.youtube.com/watch?v=2TEAh5SHZGs" target="_blank" rel="noopener">在 YouTube 播放</a>
+</aside>
 </main>
 <script>
 const canvas = document.querySelector('canvas');
@@ -221,71 +230,95 @@ document.querySelector('#reset').addEventListener('click', () => {
   syncStory();
 });
 const giftPoints = [];
-function giftStrip(ax,ay,bx,by,count,layer,color) {
-  for(let i=0;i<count;i++) {
-    const t=i/(count-1);
-    giftPoints.push({
-      x:ax+(bx-ax)*t+(sample()-.5)*.025,
-      y:ay+(by-ay)*t+(sample()-.5)*.025,
-      layer,color,phase:sample()*tau,drift:sample()-.5,spark:sample()
-    });
+const giftFaces = [];
+function giftDot(x,y,lid,color,weight) {
+  giftPoints.push({x,y,lid,color,weight,phase:sample()*tau,scatter:sample()-.5});
+}
+function giftFace(vertices,lid,color,opacity) {
+  giftFaces.push({vertices,lid,color,opacity});
+  for(let i=0;i<vertices.length;i++) {
+    const [ax,ay]=vertices[i], [bx,by]=vertices[(i+1)%vertices.length];
+    for(let j=0;j<70;j++) {
+      const t=j/69;
+      giftDot(ax+(bx-ax)*t+(sample()-.5)*.017,ay+(by-ay)*t+(sample()-.5)*.017,lid,'#ffe4ed',.54+sample()*.46);
+    }
+  }
+  const [a,b,c,d]=vertices;
+  for(let i=0;i<170;i++) {
+    const u=sample(),v=sample();
+    giftDot((a[0]*(1-u)+b[0]*u)*(1-v)+(d[0]*(1-u)+c[0]*u)*v,
+      (a[1]*(1-u)+b[1]*u)*(1-v)+(d[1]*(1-u)+c[1]*u)*v,lid,color,.18+sample()*.70);
   }
 }
-for (const [ax,ay,bx,by] of [
-  [-.64,-.18,.42,-.18],[.42,-.18,.42,.64],[.42,.64,-.64,.64],[-.64,.64,-.64,-.18],
-  [.42,-.18,.75,-.37],[.75,-.37,.75,.43],[.75,.43,.42,.64],
-  [-.12,-.18,-.12,.64],[-.04,-.18,-.04,.64],[.59,-.27,.59,.54]
-]) giftStrip(ax,ay,bx,by,92,0,by===.64?'#ffadd6':'#ffc5df');
-for (const [ax,ay,bx,by] of [
-  [-.7,-.19,.46,-.19],[.46,-.19,.8,-.39],[.8,-.39,-.36,-.39],[-.36,-.39,-.7,-.19],
-  [-.7,-.28,.46,-.28],[.46,-.28,.8,-.48],[.8,-.48,-.36,-.48],[-.36,-.48,-.7,-.28],
-  [-.12,-.24,.22,-.45]
-]) giftStrip(ax,ay,bx,by,76,1,'#ffe1ed');
-for (const side of [-1,1]) {
-  for(let i=0;i<210;i++){
-    const t=i/209*tau, r=.34*Math.sin(t/2);
-    giftPoints.push({x:.04+side*r*(1+.42*Math.cos(t)),y:-.48-r*(.74+.46*Math.sin(t)),layer:1,color:'#fff0db',phase:t,drift:sample()-.5,spark:sample()});
+giftFace([[-.58,.02],[0,-.16],[.58,.02],[0,.24]],false,'#ff99da',.6);
+giftFace([[-.58,.02],[0,.24],[0,.84],[-.58,.61]],false,'#ff9ecb',.36);
+giftFace([[0,.24],[.58,.02],[.58,.61],[0,.84]],false,'#ffc2d5',.28);
+giftFace([[-.10,.20],[.04,.23],[.04,.82],[-.10,.8]],false,'#ffecdf',.36);
+giftFace([[-.63,-.49],[0,-.65],[.63,-.49],[0,-.30]],true,'#ffcbde',.62);
+giftFace([[-.63,-.49],[0,-.30],[0,-.13],[-.63,-.33]],true,'#ffc0d9',.44);
+giftFace([[0,-.30],[.63,-.49],[.63,-.33],[0,-.13]],true,'#ffe0ec',.39);
+for(const side of [-1,1]) {
+  for(let i=0;i<400;i++){
+    const angle=i/399*tau, t=(1-Math.cos(angle))*.5;
+    giftDot(side*(.48*t+Math.sin(angle)*.09), -.51-t*(side===1?.37:.31)+.16*Math.sin(angle)*Math.sqrt(t),true,'#ffe3ee',.32+sample()*.68);
   }
 }
-for(let i=0;i<640;i++){
-  const x=sample()*1.84-.92,y=sample()*1.45-.75;
-  giftPoints.push({x,y,layer:0,color:'#f789bd',phase:sample()*tau,drift:sample()-.5,spark:sample()*.34});
-}
-for(let i=0;i<1600;i++) {
-  const u=sample(), v=sample(), face=i%3;
-  const x=face===0?-.64+1.06*u:face===1?.42+.33*u:-.7+1.16*u+.34*v;
-  const y=face===0?-.18+.82*v:face===1?-.18-.19*u+.82*v:-.28-.2*v;
-  const ribbon=face===0 && Math.abs(x+.08)<.07;
-  giftPoints.push({x,y,layer:face===2?1:0,color:ribbon?'#ffe1ab':face===1?'#d785ee':'#fd9ebd',phase:sample()*tau,drift:sample()-.5,spark:(ribbon?.7:.27)*sample()});
-}
-const giftOrbit = Array.from({length:185},()=>[sample()*tau,sample(),sample()]);
+const giftOrbit = Array.from({length:260},()=>[sample()*tau,Math.sqrt(sample()),sample()]);
 function drawGift(x,y,r,open,clock) {
   const glow=sprites[0][0];
+  const hover=Math.sin(clock*1.5)*r*.043;
+  const floor=r*1.59;
   ctx.save();
-  ctx.translate(x,y+r*.12);
-  ctx.globalAlpha=(1-open)*.46;
-  ctx.drawImage(glow,-r*1.45,-r*1.24,r*2.9,r*2.75);
-  ctx.drawImage(glow,-r*1.48,r*.38,r*2.96,r*.64);
-  ctx.fillStyle='#ffd1eb';
-  for(const [phase,radius,spark] of giftOrbit) {
-    const angle=phase+clock*(.19+radius*.18);
-    const distance=r*(.85+radius*.67+open*.38);
-    ctx.globalAlpha=(1-open)*(.18+spark*.54);
-    ctx.fillRect(Math.cos(angle)*distance,r*.63+Math.sin(angle)*distance*.24,.7+spark*1.05,.7+spark*1.05);
-  }
+  ctx.translate(x,y+hover);
+  ctx.globalAlpha=(1-open)*.64;
+  ctx.drawImage(glow,-r*1.4,-r*1.19,r*2.8,r*2.68);
+  ctx.drawImage(glow,-r*.98,floor-r*.36,r*1.96,r*.7);
   ctx.globalCompositeOperation='lighter';
-  for (const point of giftPoints) {
-    const fly=open*open;
-    const spin=point.layer?-open*.65:0;
-    const dx=(point.x*Math.cos(spin)-point.y*Math.sin(spin)-point.layer*open*.47+point.drift*fly*2.4)*r;
-    const dy=(point.x*Math.sin(spin)+point.y*Math.cos(spin)-point.layer*open*.86-fly*(.3+point.spark))*r;
-    const pulse=.55+.45*Math.sin(clock*3+point.phase)**2;
-    const size=(.58+point.spark*1.35)*Math.max(.75,r/135);
-    ctx.globalAlpha=(1-open)*point.spark*pulse;
+  for(const [phase,radius,spark] of giftOrbit) {
+    const angle=phase+clock*.12;
+    const scatter=r*radius*(1.7+open);
+    ctx.globalAlpha=(1-open)*(.16+spark*.51);
+    ctx.fillStyle=spark>.64?'#ffcae2':'#ca7cb3';
+    ctx.fillRect(Math.cos(angle)*scatter,floor+Math.sin(angle)*scatter*.28,.62+spark*1.12,.62+spark*1.12);
+  }
+  const lidFloat=-r*(.12+.06*Math.sin(clock*1.9));
+  function transform(px,py,lid) {
+    const spin=lid?-open*.82:0;
+    return [(px*Math.cos(spin)-py*Math.sin(spin)-(lid?open*.55:0))*r,
+      (px*Math.sin(spin)+py*Math.cos(spin)-(lid?open*.85:0))*r+(lid?lidFloat:0)];
+  }
+  for (const face of giftFaces) {
+    ctx.beginPath();
+    for(const [index,[px,py]] of face.vertices.entries()) {
+      const [sx,sy]=transform(px,py,face.lid);
+      if(index===0) ctx.moveTo(sx,sy);
+      else ctx.lineTo(sx,sy);
+    }
+    ctx.closePath();
+    ctx.globalAlpha=(1-open)**2*face.opacity*.69;
+    ctx.fillStyle=face.color;
+    ctx.fill();
+  }
+  for(const point of giftPoints) {
+    const [px,py]=transform(point.x,point.y,point.lid);
+    const dx=px+point.scatter*open*open*r*2.2;
+    const dy=py-(.3+point.weight)*open*open*r;
+    const pulse=.49+.51*Math.sin(clock*3.1+point.phase)**2;
+    const size=(.59+point.weight*1.26)*Math.max(.7,r/125);
+    ctx.globalAlpha=(1-open)*point.weight*pulse;
     ctx.fillStyle=point.color;
     ctx.fillRect(dx,dy,size,size);
-    if(point.spark>.975) ctx.drawImage(glow,dx-size*3,dy-size*3,size*6,size*6);
+    if(point.weight>.96) ctx.drawImage(glow,dx-size*3,dy-size*3,size*6,size*6);
+    if(point.weight>.63) {
+      ctx.globalAlpha*=.23;
+      ctx.fillRect(dx*.73,floor+(r*.78-py)*.18,size,size*.73);
+    }
   }
+  const lightY=-r*1.38+lidFloat-open*r*.5;
+  ctx.globalAlpha=(1-open)*(.76+.24*Math.sin(clock*2)**2);
+  ctx.drawImage(glow,-r*.24,lightY-r*.24,r*.48,r*.48);
+  ctx.drawImage(glow,-r*.64,lightY-r*.019,r*1.28,r*.038);
+  ctx.drawImage(glow,-r*.12,lightY-r*.12,r*.24,r*.24);
   ctx.restore();
 }
 function drawGlobe(x,y,r,alpha,clock) {
@@ -366,7 +399,7 @@ function frame(time) {
     const py=(y+clock*(.007+speed*.016))%1*height;
     ctx.fillRect(x*width,py,1+size*1.7,1+size*1.7);
   }
-  if(opening < .995) drawGift(baseX,baseY,baseScale*.66,opening,clock);
+  if(opening < .995) drawGift(baseX,baseY-baseScale*.23,baseScale*.54,opening,clock);
   if(opening*globe > .005) drawGlobe(baseX,baseY,baseScale*.71,opening*globe,clock);
   const sceneAlpha = opening;
   const cos=Math.cos(angle),sin=Math.sin(angle),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -638,47 +671,22 @@ cameraButton.addEventListener('click', async () => {
 });
 window.addEventListener('pagehide',stopCamera);
 const musicButton = document.querySelector('#music');
-let audioContext, musicTimer, nextNote, noteIndex = 0;
-const melody = [64,64,64,0,64,64,64,0,64,67,60,62,64,0,0,0,65,65,65,65,65,64,64,64,64,62,62,64,62,0,67,0];
-function musicTick() {
-  while(nextNote < audioContext.currentTime+.12) {
-    const midi=melody[noteIndex++ % melody.length];
-    if(midi) {
-      for(const [ratio,volume,decay] of [[1,.075,.56],[2.01,.022,.32],[3.01,.012,.22]]) {
-        const wave=audioContext.createOscillator();
-        const envelope=audioContext.createGain();
-        wave.frequency.value=440*2**((midi-69)/12)*ratio;
-        envelope.gain.setValueAtTime(.0001,nextNote);
-        envelope.gain.exponentialRampToValueAtTime(volume,nextNote+.016);
-        envelope.gain.exponentialRampToValueAtTime(.0001,nextNote+decay);
-        wave.connect(envelope).connect(audioContext.destination);
-        wave.start(nextNote);
-        wave.stop(nextNote+decay+.01);
-      }
-    }
-    nextNote+=.255;
-  }
-}
-musicButton.addEventListener('click',async () => {
-  if(musicTimer!==undefined) {
-    clearInterval(musicTimer);
-    musicTimer=undefined;
-    await audioContext.suspend();
-    musicButton.textContent='播放音乐';
-    musicButton.setAttribute('aria-pressed','false');
-    return;
-  }
-  try {
-    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
-    await audioContext.resume();
-    nextNote=audioContext.currentTime+.03;
-    musicTick();
-    musicTimer=setInterval(musicTick,70);
-    musicButton.textContent='暂停音乐';
-    musicButton.setAttribute('aria-pressed','true');
-  } catch {
-    musicButton.textContent='重试音乐';
-  }
+const soundtrack = document.querySelector('#soundtrack');
+const soundtrackPlayer = document.querySelector('#soundtrack-player');
+musicButton.addEventListener('click', () => {
+  const show = soundtrack.hidden;
+  soundtrack.hidden = !show;
+  musicButton.setAttribute('aria-pressed',String(show));
+  musicButton.textContent = show ? '关闭音乐' : '播放 Santa Tell Me';
+  if (show) {
+    const player = document.createElement('iframe');
+    player.title = 'Ariana Grande — Santa Tell Me';
+    player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    player.allowFullscreen = true;
+    player.referrerPolicy = 'strict-origin-when-cross-origin';
+    player.src = 'https://www.youtube.com/embed/2TEAh5SHZGs?autoplay=1&playsinline=1&loop=1&playlist=2TEAh5SHZGs';
+    soundtrackPlayer.replaceChildren(player);
+  } else soundtrackPlayer.replaceChildren();
 });
 document.addEventListener('keydown', event => {
   if(event.code==='Space' && !event.repeat && event.target===document.body) {
