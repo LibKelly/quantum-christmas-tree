@@ -85,6 +85,7 @@ let decorations = 0;
 let decorationTimer;
 let heartRainStart = -Infinity;
 let opening = 0, globe = 1, left = 0;
+let treeRevealTime = -Infinity;
 let baseX, baseY, baseScale;
 const ornamentDesigns = [
   ['礼物盒','#ff9dca','M13 37H87V49H13Z M20 49V87H80V49 M46 37V87 M54 37V87 M50 37C14 34 22 6 40 20L50 37C86 34 78 6 60 20Z'],
@@ -103,7 +104,7 @@ const ornaments = ornamentDesigns.map(([label,color,path], index) => {
 });
 const chapters = {
   gift: ['礼物盒','打开礼物盒','比耶打开礼物盒，也可以点击开盒。'],
-  globe: ['水晶球','召唤圣诞树','伸出食指，在镜头前慢慢画一段大弧，或者转动手腕。'],
+  globe: ['水晶球','召唤圣诞树','食指轻扫一段弧，或张开手掌停一下，光带就会画出圣诞树。'],
   decorate: ['装饰圣诞树','挂上装饰','点一次按钮，或用食指向镜头轻点一次，装饰就会逐个亮起。'],
   slide: ['圣诞快乐','把树移向左边','手掌轻扫向左，或移到预览左侧短暂停留。'],
   finale: ['圣诞快乐','散开粒子','比爱心召唤爱心雨。张开手掌散开粒子，握拳重聚。']
@@ -247,7 +248,10 @@ function decorateTree() {
 }
 function advanceStory() {
   if (stage === 'gift') stage = 'globe';
-  else if (stage === 'globe') stage = 'decorate';
+  else if (stage === 'globe') {
+    treeRevealTime = performance.now();
+    stage = 'decorate';
+  }
   else if (stage === 'decorate') decorateTree();
   else if (stage === 'slide') stage = 'finale';
   else dispersed = !dispersed;
@@ -259,6 +263,7 @@ document.querySelector('#reset').addEventListener('click', () => {
   stage = 'gift';
   decorations = 0;
   heartRainStart = -Infinity;
+  treeRevealTime = -Infinity;
   dispersed = false;
   syncStory();
 });
@@ -447,6 +452,41 @@ function drawHeartRain(time) {
   }
   ctx.globalAlpha=1;
 }
+const ribbonDust = Array.from({length:310},()=>[sample(),sample()-.5,sample()-.5,sample()]);
+function ribbonPoint(t) {
+  const phase=t*tau*3.85+.65;
+  const radius=baseScale*.89*t**1.12;
+  return [baseX+Math.sin(phase)*radius,baseY+baseScale*(-1.03+1.93*t)+Math.cos(phase)*radius*.19];
+}
+function drawTreeRibbon(progress,opacity) {
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=opacity;
+  ctx.lineCap='round';
+  const strokes=[['#ff76b340',8],['#f88ac66e',3.2],['#ffe1ec',1.25]];
+  for(const [color,width] of strokes){
+    ctx.beginPath();
+    ctx.moveTo(...ribbonPoint(0));
+    for(let t=.006;t<progress;t+=.006) ctx.lineTo(...ribbonPoint(t));
+    ctx.lineTo(...ribbonPoint(progress));
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
+  }
+  ctx.fillStyle='#ffd6eb';
+  for(const [t,dx,dy,brightness] of ribbonDust) {
+    if(t>progress) continue;
+    const [x,y]=ribbonPoint(t);
+    ctx.globalAlpha=opacity*(.20+brightness*.60);
+    ctx.fillRect(x+dx*(8+22*t),y+dy*(8+12*t),.45+brightness*1.15,.45+brightness*1.15);
+  }
+  ctx.globalAlpha=opacity;
+  const aura=sprites[0][0];
+  const [tipX,tipY]=ribbonPoint(0), [headX,headY]=ribbonPoint(progress);
+  ctx.drawImage(aura,tipX-18,tipY-18,36,36);
+  ctx.drawImage(aura,headX-14,headY-14,28,28);
+  ctx.restore();
+}
 function frame(time) {
   const dt = last ? Math.min(40, time-last) : 16;
   last = time;
@@ -472,9 +512,10 @@ function frame(time) {
   }
   if(opening < .995) drawGift(baseX,baseY-baseScale*.23,baseScale*.54,opening,clock);
   if(opening*globe > .005) drawGlobe(baseX,baseY,baseScale*.71,opening*globe,clock);
-  const sceneAlpha = opening;
-  const growing = stage!=='gift' && stage!=='globe' && globe>.025;
-  const reveal = 1-globe;
+  const revealAge = time-treeRevealTime;
+  const growing = !reducedMotion && revealAge>=0 && revealAge<2600;
+  const reveal = Math.max(0,Math.min(1,(revealAge-1140)/1220));
+  const sceneAlpha = opening*(growing ? reveal : 1);
   const cos=Math.cos(angle),sin=Math.sin(angle),cp=Math.cos(pitch),sp=Math.sin(pitch);
   const colors=palettes[colorSet];
   const glow=sprites[colorSet];
@@ -494,7 +535,7 @@ function frame(time) {
     const sparkle = Math.sin(point.phase+clock*2.4)**2;
     ctx.globalAlpha=sceneAlpha*(.31+.56*sparkle)*(depth>0?.76:1)*(1-wave*.39);
     if(point.garland) ctx.globalAlpha=sceneAlpha*(.65+.31*sparkle)*(1-wave*.67);
-    if(growing) ctx.globalAlpha*=.36+.64*Math.max(0,Math.min(1,(reveal-(1-point.level)*.74)*3.7));
+    if(growing) ctx.globalAlpha*=.28+.72*Math.max(0,Math.min(1,(reveal-point.level*.44)*2.4));
     if(size>1.35) ctx.drawImage(glow[point.color],px-size*3,py-size*3,size*6,size*6);
     else {
       ctx.fillStyle=colors[point.color];
@@ -527,6 +568,10 @@ function frame(time) {
   }
   ctx.globalAlpha=sceneAlpha*(1-spread*.94);
   drawStar(cx,cy-scale*1.03*cp,Math.max(9,scale*.071));
+  if(growing) {
+    const progress=Math.max(0,Math.min(1,(revealAge-110)/1430));
+    if(progress>0) drawTreeRibbon(progress,Math.min(1,(2600-revealAge)/660));
+  }
   const halo = ctx.createRadialGradient(cx,cy+scale*.96,0,cx,cy+scale*.96,scale*.32);
   halo.addColorStop(0,'#ffacd685');
   halo.addColorStop(1,'#ff91c800');
@@ -588,6 +633,7 @@ function resetGestureTracking() {
   trackedStage = stage;
   circleTrail=[];
   circleProgress=0;
+  globePalmSince=undefined;
   previousGesture = undefined;
   gestureUsed = false;
   swipeAnchor = leftSince = filteredX = undefined;
@@ -622,7 +668,7 @@ function measureHand(points) {
   else if (fingers.every(Boolean)) pose = 'open';
   else if (fingers.filter(Boolean).length <= 1) pose = 'closed';
   const palm = Math.max(.018,(planar(0,9)+planar(5,17))*.5);
-  return {pose, palm, depth:(points[5].z-points[8].z)/palm, x:1-points[9].x, tipX:1-points[8].x, tipY:points[8].y, pointing:index && !ring && !pinky};
+  return {pose, palm, depth:(points[5].z-points[8].z)/palm, x:1-points[9].x, tipX:1-points[8].x, tipY:points[8].y, pointing:index || planar(8,5)>palm*.64};
 }
 function traceCircle(hand,time) {
   if(!hand?.pointing) {
@@ -641,7 +687,7 @@ function traceCircle(hand,time) {
   const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
   const width=Math.max(...xs)-Math.min(...xs),height=Math.max(...ys)-Math.min(...ys);
   const shortSide=Math.min(width,height);
-  const extent=Math.max(.036,hand.palm*.26);
+  const extent=Math.max(.022,hand.palm*.20);
   const start=points[0],end=points.at(-1);
   let distance=0, signedBend=0, absoluteBend=0, previousHeading;
   const stride=Math.max(1,Math.floor(points.length/9));
@@ -660,13 +706,22 @@ function traceCircle(hand,time) {
     previousHeading=heading;
   }
   const chord=Math.hypot(end.x-start.x,end.y-start.y);
-  circleProgress=Math.min(.95,Math.min(shortSide/extent,Math.abs(signedBend)/1.38, distance/Math.max(.10,hand.palm*.85)));
-  const curved=distance>chord*1.12 && Math.abs(signedBend)>1.38 && Math.abs(signedBend)>absoluteBend*.50;
-  return shortSide>=extent && distance>Math.max(.10,hand.palm*.85) && curved;
+  circleProgress=Math.min(.95,Math.min(shortSide/extent,Math.abs(signedBend)/1.04,distance/Math.max(.075,hand.palm*.65)));
+  const curved=distance>chord*1.06 && Math.abs(signedBend)>1.04 && Math.abs(signedBend)>absoluteBend*.44;
+  return shortSide>=extent && distance>Math.max(.075,hand.palm*.65) && curved;
 }
+let globePalmSince;
 function recognizeGesture(hand,time) {
   if (trackedStage !== stage) resetGestureTracking();
-  if(stage === 'globe') return traceCircle(hand,time);
+  if(stage === 'globe') {
+    if(hand?.pose==='open') globePalmSince ??= time;
+    else globePalmSince=undefined;
+    if(globePalmSince!==undefined && time-globePalmSince>=680) {
+      globePalmSince=undefined;
+      return true;
+    }
+    return traceCircle(hand,time);
+  }
   if (!hand) {
     leftSince = undefined;
     if(time-steadySince>300 && stage!=='decorate') {
