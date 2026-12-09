@@ -32,10 +32,13 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 main{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",system-ui,sans-serif}
 header strong{color:#ffe0c1;font-family:inherit;font-size:clamp(12px,2.5vw,19px);font-weight:750;letter-spacing:.025em}
 h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
-#soundtrack{position:absolute;right:clamp(12px,3vw,42px);bottom:60px;z-index:2;width:min(300px,calc(100% - 24px));padding:8px 10px 10px;border:1px solid #e8b2d766;border-radius:12px;background:#120c1a;color:#ffe6f0;font-size:13px}
-#soundtrack iframe{display:block;border:0;width:100%;height:200px;margin:7px 0}
+#soundtrack{position:absolute;right:clamp(12px,3vw,42px);bottom:60px;z-index:2;width:214px;padding:6px;border:1px solid #e8b2d766;border-radius:12px;background:#120c1a;color:#ffe6f0;font-size:13px}
+#soundtrack iframe{display:block;border:0;width:100%;height:200px;margin:4px 0}
 #soundtrack a{color:#ffe0a8}
-main:has(#soundtrack:not([hidden])) #hand-preview{bottom:320px}
+#soundtrack-caption{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#soundtrack-close{border:0;background:transparent;padding:1px 5px;line-height:1.1}
+@media(max-width:680px){#soundtrack{bottom:44px;right:10px}main:has(#soundtrack:not([hidden])) #hand-preview{bottom:290px}}
+main:has(#soundtrack:not([hidden])) #hand-preview{bottom:300px}
 </style>
 </head>
 <body>
@@ -49,11 +52,11 @@ main:has(#soundtrack:not([hidden])) #hand-preview{bottom:320px}
 <section aria-labelledby="title">
 <h1 id="title">量子<br>圣诞树</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
-<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">播放 Santa Tell Me</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
+<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">开启声音</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
 <footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
 <aside id="soundtrack" hidden aria-label="背景音乐播放器">
-  <span>Ariana Grande · Santa Tell Me</span>
+  <div id="soundtrack-caption"><span>Santa Tell Me</span><button id="soundtrack-close" type="button" aria-label="关闭播放器">×</button></div>
   <div id="soundtrack-player"></div>
   <a href="https://www.youtube.com/watch?v=2TEAh5SHZGs" target="_blank" rel="noopener">在 YouTube 播放</a>
 </aside>
@@ -673,21 +676,77 @@ window.addEventListener('pagehide',stopCamera);
 const musicButton = document.querySelector('#music');
 const soundtrack = document.querySelector('#soundtrack');
 const soundtrackPlayer = document.querySelector('#soundtrack-player');
+const trackId = '2TEAh5SHZGs';
+let musicPlayer, musicReady = false, wantsSound = true, musicClosed = false;
+function syncMusicButton() {
+  musicButton.setAttribute('aria-pressed',String(wantsSound && !musicClosed));
+  musicButton.textContent = musicClosed ? '播放 Santa Tell Me' : wantsSound ? '静音音乐' : '开启声音';
+}
+function applyMusicPreference() {
+  if(!musicReady || musicClosed) return;
+  if(wantsSound) musicPlayer.unMute();
+  else musicPlayer.mute();
+  musicPlayer.playVideo();
+}
+function hideMusic() {
+  musicClosed = true;
+  wantsSound = false;
+  if(musicReady) musicPlayer.pauseVideo();
+  soundtrack.hidden = true;
+  syncMusicButton();
+}
+window.onYouTubeIframeAPIReady = () => {
+  musicPlayer = new YT.Player('santa-player', {
+    events:{
+      onReady:() => {
+        musicReady = true;
+        if(musicClosed) musicPlayer.pauseVideo();
+        else applyMusicPreference();
+      },
+      onAutoplayBlocked:() => {
+        if(musicClosed || !wantsSound) return;
+        wantsSound = false;
+        syncMusicButton();
+        applyMusicPreference();
+      }
+    }
+  });
+};
+function mountMusic() {
+  soundtrack.hidden = false;
+  const embed = document.createElement('iframe');
+  embed.id = 'santa-player';
+  embed.title = 'Ariana Grande — Santa Tell Me';
+  embed.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  embed.allowFullscreen = true;
+  embed.referrerPolicy = 'strict-origin-when-cross-origin';
+  const query = new URLSearchParams({enablejsapi:'1',autoplay:'1',playsinline:'1',loop:'1',playlist:trackId});
+  if(location.origin !== 'null') query.set('origin',location.origin);
+  embed.src = 'https://www.youtube.com/embed/'+trackId+'?'+query;
+  soundtrackPlayer.replaceChildren(embed);
+  const api = document.createElement('script');
+  api.src = 'https://www.youtube.com/iframe_api';
+  api.async = true;
+  document.head.append(api);
+  syncMusicButton();
+}
 musicButton.addEventListener('click', () => {
-  const show = soundtrack.hidden;
-  soundtrack.hidden = !show;
-  musicButton.setAttribute('aria-pressed',String(show));
-  musicButton.textContent = show ? '关闭音乐' : '播放 Santa Tell Me';
-  if (show) {
-    const player = document.createElement('iframe');
-    player.title = 'Ariana Grande — Santa Tell Me';
-    player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    player.allowFullscreen = true;
-    player.referrerPolicy = 'strict-origin-when-cross-origin';
-    player.src = 'https://www.youtube.com/embed/2TEAh5SHZGs?autoplay=1&playsinline=1&loop=1&playlist=2TEAh5SHZGs';
-    soundtrackPlayer.replaceChildren(player);
-  } else soundtrackPlayer.replaceChildren();
+  if(musicClosed) {
+    musicClosed = false;
+    wantsSound = true;
+    soundtrack.hidden = false;
+  } else wantsSound = !wantsSound;
+  syncMusicButton();
+  applyMusicPreference();
 });
+document.querySelector('#soundtrack-close').addEventListener('click',hideMusic);
+toggle.addEventListener('click',() => {
+  if(musicClosed || wantsSound) return;
+  wantsSound = true;
+  syncMusicButton();
+  applyMusicPreference();
+},{once:true});
+mountMusic();
 document.addEventListener('keydown', event => {
   if(event.code==='Space' && !event.repeat && event.target===document.body) {
     event.preventDefault();
