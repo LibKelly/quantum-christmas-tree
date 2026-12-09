@@ -25,6 +25,7 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 #left-greeting{position:absolute;left:68%;top:47%;transform:translateY(-50%) translateX(18px);opacity:0;visibility:hidden;pointer-events:none;color:#fff0da;font:italic clamp(28px,5.5vw,90px)/1 Georgia,serif;text-shadow:0 0 28px #ffacb78c;transition:opacity .55s,transform .65s,visibility 0s .55s}
 #left-greeting.is-visible{opacity:1;visibility:visible;transform:translateY(-50%);transition-delay:.18s,.18s,0s}
 @media(max-width:680px){#left-greeting{left:62%;top:65%;font-size:clamp(22px,6vw,42px)}}
+#hand-preview{position:absolute;right:clamp(16px,4vw,56px);bottom:58px;width:clamp(85px,15vw,170px);border:1px solid #e9a5ca66;border-radius:12px;background:#151017;transform:scaleX(-1);pointer-events:none;opacity:.82}
 #camera-status{min-height:1.5em;margin:12px 0 0;font-size:13px}
 @media(max-width:680px){button{padding:8px 12px;font-size:13px}#camera-status{margin-top:5px}}
 </style>
@@ -32,14 +33,15 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 <body>
 <main>
 <canvas aria-hidden="true"></canvas>
+<video id="hand-preview" muted playsinline hidden aria-hidden="true"></video>
 <p id="dedication" class="dedication" lang="en" aria-hidden="true">APRIL</p>
 <p id="greeting" class="greeting" lang="en" aria-hidden="true">Marry Christmas ❤️</p>
 <p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
 <header><strong>NOËL</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
 <h1 id="title">量子<br>圣诞树</h1>
-<p id="instruction">打开礼物盒，看看里面藏着什么。</p>
-<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
+<p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
+<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">播放音乐</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
 <footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
 </main>
@@ -82,10 +84,10 @@ const ornaments = ornamentDesigns.map(([label,color,path], index) => {
   return {label,color,path,y,x:Math.cos(phi)*(y+.99)*.43,z:Math.sin(phi)*(y+.99)*.43,born:0,points:[]};
 });
 const chapters = {
-  gift: ['礼物盒','打开礼物盒','打开礼物盒，看看里面藏着什么。'],
+  gift: ['礼物盒','打开礼物盒','比耶打开礼物盒，也可以点击开盒。'],
   globe: ['水晶球','召唤圣诞树','张开手掌，或点击召唤圣诞树。'],
-  decorate: ['装饰圣诞树','挂上装饰','每捏合一次拇指和食指，或点击一次，挂上一件装饰。'],
-  slide: ['圣诞快乐','把树移向左边','手掌往左挥，或向左拖动树。'],
+  decorate: ['装饰圣诞树','挂上装饰','伸出食指，向镜头轻点一次挂一件，收回后再点。'],
+  slide: ['圣诞快乐','把树移向左边','手掌轻扫向左，或移到预览左侧短暂停留。'],
   finale: ['圣诞快乐','散开粒子','张开手掌散开粒子，握拳让它们重聚。']
 };
 let handAngle, handPitch;
@@ -440,30 +442,116 @@ document.querySelector('#palette').addEventListener('click', () => { colorSet=(c
 pause.addEventListener('click', () => { paused=!paused; syncPause(); });
 const cameraButton = document.querySelector('#camera');
 const cameraStatus = document.querySelector('#camera-status');
-const cameraVideo = document.createElement('video');
+const cameraVideo = document.querySelector('#hand-preview');
 cameraVideo.muted = true;
 cameraVideo.playsInline = true;
 let stream, tracker, handFrame;
 let previousVideoTime = -1, lastGestureTime = 0, steadySince = 0, previousGesture;
-let gestureUsed = false, swipeX, swipeAt = 0;
+let gestureUsed = false, finaleNeedsRelease = false;
+let trackedStage, swipeAnchor, swipeAt, leftSince, filteredX;
+let pointBaseline, pointDepthBaseline, pointLatched, pointReadySince;
+function resetGestureTracking() {
+  trackedStage = stage;
+  previousGesture = undefined;
+  gestureUsed = false;
+  swipeAnchor = leftSince = filteredX = undefined;
+  pointBaseline = pointDepthBaseline = pointReadySince = undefined;
+  pointLatched = false;
+}
+
 function stopCamera() {
   cancelAnimationFrame(handFrame);
   stream?.getTracks().forEach(track => track.stop());
   stream = undefined;
   cameraVideo.srcObject = null;
   handAngle = undefined;
-  previousGesture = undefined;
+  cameraVideo.hidden = true;
+  resetGestureTracking();
   previousVideoTime = -1;
+  finaleNeedsRelease = false;
   lastGestureTime = 0;
   cameraButton.textContent = '开启手势';
   cameraButton.setAttribute('aria-pressed','false');
   cameraStatus.textContent = '';
 }
-function classifyHand(points) {
-  const distance = (a,b) => Math.hypot(points[a].x-points[b].x, points[a].y-points[b].y, points[a].z-points[b].z);
-  if (distance(4,8) < distance(0,9)*.30 && distance(12,0) > distance(10,0)*1.08) return 'pinch';
-  const extended = [[8,6],[12,10],[16,14],[20,18]].filter(([tip,joint]) => distance(tip,0) > distance(joint,0)*1.12).length;
-  return extended >= 4 ? 'open' : extended <= 1 ? 'closed' : undefined;
+function measureHand(points) {
+  const dist = (a,b) => Math.hypot(points[a].x-points[b].x,points[a].y-points[b].y,points[a].z-points[b].z);
+  const planar = (a,b) => Math.hypot(points[a].x-points[b].x,points[a].y-points[b].y);
+  const fingers = [[8,6],[12,10],[16,14],[20,18]].map(([tip,joint]) =>
+    dist(tip,0) > dist(joint,0)*1.10 || (points[joint].z-points[tip].z) > dist(0,9)*.43);
+  const [index,middle,ring,pinky] = fingers;
+  let pose;
+  if (index && middle && !ring && !pinky) pose = 'peace';
+  else if (index && !middle && !ring && !pinky) pose = 'point';
+  else if (fingers.every(Boolean)) pose = 'open';
+  else if (fingers.filter(Boolean).length <= 1) pose = 'closed';
+  const palm = Math.max(.018,(planar(0,9)+planar(5,17))*.5);
+  return {pose, palm, depth:(points[5].z-points[8].z)/palm, x:1-points[9].x};
+}
+function recognizeGesture(hand,time) {
+  if (trackedStage !== stage) resetGestureTracking();
+  if (!hand) {
+    leftSince = undefined;
+    if(time-steadySince>300 && stage!=='decorate') {
+      previousGesture = undefined;
+      gestureUsed = false;
+    }
+    return false;
+  }
+  if(stage === 'slide') {
+    filteredX = filteredX === undefined ? hand.x : filteredX*.44+hand.x*.56;
+    if(swipeAnchor === undefined || time-swipeAt>650 || filteredX>swipeAnchor) {
+      swipeAnchor = filteredX;
+      swipeAt = time;
+    }
+    if(filteredX<.44) leftSince ??= time;
+    else if(filteredX>.47) leftSince = undefined;
+    return swipeAnchor-filteredX>.095 || (leftSince !== undefined && time-leftSince>=220);
+  }
+  if(stage === 'decorate') {
+    if(hand.pose!=='point') {
+      pointReadySince=undefined;
+      pointLatched=false;
+      pointBaseline=pointDepthBaseline=undefined;
+      return false;
+    }
+    if(pointBaseline===undefined) {
+      pointBaseline=hand.palm;
+      pointDepthBaseline=hand.depth;
+      pointReadySince=time;
+      return false;
+    }
+    const palmRatio=hand.palm/pointBaseline;
+    const depthChange=hand.depth-pointDepthBaseline;
+    if(pointLatched) {
+      if(palmRatio<1.065 && depthChange<.14) {
+        pointLatched=false;
+        pointReadySince=time;
+      }
+      return false;
+    }
+    if(time-pointReadySince>=85 && (palmRatio>1.15 || depthChange>.30 || (palmRatio>1.075 && depthChange>.16))) {
+      pointLatched=true;
+      return true;
+    }
+    if(palmRatio<1.07) pointBaseline+= (hand.palm-pointBaseline)*.1;
+    if(depthChange<.14) pointDepthBaseline+=(hand.depth-pointDepthBaseline)*.1;
+    return false;
+  }
+  if(stage==='finale' && finaleNeedsRelease) {
+    if(hand.pose!=='open') finaleNeedsRelease=false;
+    else return false;
+  }
+  if(hand.pose!==previousGesture) {
+    previousGesture=hand.pose;
+    steadySince=time;
+    gestureUsed=false;
+  }
+  if(!hand.pose || gestureUsed || time-steadySince<135) return false;
+  const expected=stage==='gift' ? 'peace' : dispersed ? 'closed' : 'open';
+  if(hand.pose!==expected) return false;
+  gestureUsed=true;
+  return true;
 }
 function trackHand(time) {
   if (!stream) return;
@@ -476,25 +564,13 @@ function trackHand(time) {
       handAngle = angle + Math.atan2(Math.sin((.5-points[9].x)*4-angle), Math.cos((.5-points[9].x)*4-angle));
       handPitch = Math.max(-.36,Math.min(.36,(points[9].y-.5)*1.15));
     } else handAngle = undefined;
-    const gesture = points && classifyHand(points);
-    if (stage === 'slide' && points) {
-      const mirroredX = 1-points[9].x;
-      if (swipeX === undefined || time-swipeAt > 430 || mirroredX > swipeX) {
-        swipeX = mirroredX;
-        swipeAt = time;
-      }
-      if (swipeX-mirroredX > .22) advanceStory();
-    } else swipeX = undefined;
-    if(gesture !== previousGesture) {
-      gestureUsed = false;
-      previousGesture = gesture;
-      steadySince = time;
+    const hand = points && measureHand(points);
+    if(recognizeGesture(hand,time)) {
+      if(stage==='slide') finaleNeedsRelease=hand.pose==='open';
+      advanceStory();
     }
-    if (gesture && !gestureUsed && time-steadySince >= 170) {
-      if ((stage === 'globe' && gesture === 'open') || (stage === 'decorate' && gesture === 'pinch') ||
-          (stage === 'finale' && ((gesture === 'open' && !dispersed) || (gesture === 'closed' && dispersed)))) advanceStory();
-      gestureUsed = true;
-    }
+    const trackingText = hand ? '已识别到手' : '把一只手放进预览框';
+    if(cameraStatus.textContent !== trackingText) cameraStatus.textContent = trackingText;
   }
   handFrame = requestAnimationFrame(trackHand);
 }
@@ -522,6 +598,7 @@ cameraButton.addEventListener('click', async () => {
     if (stream !== activeStream) return;
     cameraVideo.srcObject = stream;
     await cameraVideo.play();
+    cameraVideo.hidden = false;
     cameraButton.textContent = '关闭手势';
     cameraButton.setAttribute('aria-pressed','true');
     cameraStatus.textContent = '摄像头已开启 · 按当前场景提示做手势';
@@ -536,6 +613,49 @@ cameraButton.addEventListener('click', async () => {
   }
 });
 window.addEventListener('pagehide',stopCamera);
+const musicButton = document.querySelector('#music');
+let audioContext, musicTimer, nextNote, noteIndex = 0;
+const melody = [64,64,64,0,64,64,64,0,64,67,60,62,64,0,0,0,65,65,65,65,65,64,64,64,64,62,62,64,62,0,67,0];
+function musicTick() {
+  while(nextNote < audioContext.currentTime+.12) {
+    const midi=melody[noteIndex++ % melody.length];
+    if(midi) {
+      for(const [ratio,volume,decay] of [[1,.075,.56],[2.01,.022,.32],[3.01,.012,.22]]) {
+        const wave=audioContext.createOscillator();
+        const envelope=audioContext.createGain();
+        wave.frequency.value=440*2**((midi-69)/12)*ratio;
+        envelope.gain.setValueAtTime(.0001,nextNote);
+        envelope.gain.exponentialRampToValueAtTime(volume,nextNote+.016);
+        envelope.gain.exponentialRampToValueAtTime(.0001,nextNote+decay);
+        wave.connect(envelope).connect(audioContext.destination);
+        wave.start(nextNote);
+        wave.stop(nextNote+decay+.01);
+      }
+    }
+    nextNote+=.255;
+  }
+}
+musicButton.addEventListener('click',async () => {
+  if(musicTimer!==undefined) {
+    clearInterval(musicTimer);
+    musicTimer=undefined;
+    await audioContext.suspend();
+    musicButton.textContent='播放音乐';
+    musicButton.setAttribute('aria-pressed','false');
+    return;
+  }
+  try {
+    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    await audioContext.resume();
+    nextNote=audioContext.currentTime+.03;
+    musicTick();
+    musicTimer=setInterval(musicTick,70);
+    musicButton.textContent='暂停音乐';
+    musicButton.setAttribute('aria-pressed','true');
+  } catch {
+    musicButton.textContent='重试音乐';
+  }
+});
 document.addEventListener('keydown', event => {
   if(event.code==='Space' && !event.repeat && event.target===document.body) {
     event.preventDefault();
