@@ -45,6 +45,12 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 #soundtrack-panel{position:absolute;top:60px;right:clamp(12px,3vw,40px);width:200px;height:200px;z-index:2;border-radius:8px}
 #soundtrack-panel iframe{display:block;width:200px;height:200px;border:0;border-radius:inherit}
 @media(max-width:680px){#soundtrack-panel{top:auto;bottom:42px;left:10px;right:auto}}
+#gift-note{width:min(90vw,440px);border:1px solid #f0acd984;border-radius:22px;padding:25px 28px 21px;color:#fff0ec;background:#1b1021;box-shadow:0 0 45px #f091bd30;text-align:center}
+#gift-note::backdrop{background:#08030d80}
+#gift-note h2{margin:0;color:#ffd7e9;font-size:16px;font-weight:600}
+#gift-note p{font-size:clamp(20px,4.7vw,26px);line-height:1.65;margin:18px 0 20px}
+#gift-inbox{padding:3px 9px;font-size:12px}
+#gift-inbox:disabled{opacity:.46;cursor:default}
 </style>
 </head>
 <body>
@@ -63,7 +69,12 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
 <div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">播放音乐</button><button id="hearts" type="button" hidden>下爱心雨</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
-<footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
+<footer><span>鼠标或手指拖动</span><button id="gift-inbox" type="button" disabled>打开掉落的小礼物</button><span>空格键推进场景</span></footer>
+<dialog id="gift-note" aria-labelledby="gift-note-title">
+  <h2 id="gift-note-title">圣诞老人送来的情话</h2>
+  <p id="gift-message"></p>
+  <form method="dialog"><button type="submit">收下礼物</button></form>
+</dialog>
 
 </main>
 <script>
@@ -497,51 +508,60 @@ function drawTreeRibbon(progress,opacity) {
 }
 let delivery;
 const fallingGifts=[];
+const loveNotes=[
+  '雪落在窗外，喜欢落在你身上。',
+  '如果圣诞老人问我想要什么，我想要明年也和你一起看这棵树。',
+  '今晚的星星都在闪，但我还是先看见了你。',
+  '冬天最暖的瞬间，是收到你说「我到家了」。',
+  '我把这份喜欢藏进礼物盒，等你亲手打开。',
+  '圣诞快乐，April。下一场雪，我们一起看。'
+];
+const giftDialog=document.querySelector('#gift-note');
+const giftInbox=document.querySelector('#gift-inbox');
+let noteBag=[];
+function openGift(box) {
+  if(!box || giftDialog.open) return;
+  const index=fallingGifts.indexOf(box);
+  if(index<0) return;
+  fallingGifts.splice(index,1);
+  if(!noteBag.length) noteBag=[...loveNotes];
+  document.querySelector('#gift-message').textContent=noteBag.splice(Math.floor(sample()*noteBag.length),1)[0];
+  giftDialog.showModal();
+}
+giftInbox.addEventListener('click',()=>openGift(fallingGifts.find(box=>box.life>.12 && box.x>0 && box.x<width && box.y>0 && box.y<height)));
+function giftAt(event) {
+  const bounds=canvas.getBoundingClientRect();
+  let nearest, best=event.pointerType==='touch'?29:23;
+  for(const box of fallingGifts){
+    if(box.life<.12) continue;
+    const distance=Math.hypot(event.clientX-bounds.left-box.x,event.clientY-bounds.top-box.y);
+    if(distance<best){nearest=box;best=distance;}
+  }
+  return nearest;
+}
 function nextDelivery() {
   return {age:0,duration:12+sample()*8,direction:sample()<.5?1:-1,
     lane:.31+sample()*.36,wave:.045+sample()*.075,phase:sample()*tau,
     slope:(sample()-.5)*.13,nextGift:1.0+sample()*1.6};
 }
+const sleighArt=new Image();
+sleighArt.src='santa-sleigh.png';
+const sleighTrail=Array.from({length:25},()=>[sample(),sample()-.5,sample()]);
 function drawRider(x,y,direction,size,clock) {
   ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(size*direction,size);
-  ctx.globalAlpha=.75;
-  ctx.lineCap='round';
-  ctx.lineJoin='round';
-  const leg=Math.sin(clock*8)*6;
-  ctx.strokeStyle='#d69c83';ctx.lineWidth=3.8;
-  ctx.beginPath();
-  ctx.moveTo(-14,5);ctx.lineTo(-17-leg,14);ctx.lineTo(-27-leg,17);
-  ctx.moveTo(-5,6);ctx.lineTo(-5+leg,15);ctx.lineTo(-15+leg,19);
-  ctx.moveTo(14,5);ctx.lineTo(19+leg,11);ctx.lineTo(27+leg,9);
-  ctx.moveTo(19,3);ctx.lineTo(23-leg,12);ctx.lineTo(32-leg,11);
-  ctx.stroke();
-  ctx.fillStyle='#a86950';
-  ctx.beginPath();ctx.ellipse(0,0,24,9,-.07,0,tau);ctx.fill();
-  ctx.beginPath();ctx.moveTo(11,-2);ctx.quadraticCurveTo(18,-20,24,-19);ctx.lineTo(32,-12);ctx.quadraticCurveTo(43,-12,42,-8);ctx.quadraticCurveTo(35,-4,26,-10);ctx.lineTo(21,4);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(-21,-4);ctx.quadraticCurveTo(-29,-8,-35,-4);ctx.quadraticCurveTo(-29,2,-22,2);ctx.fill();
-  ctx.strokeStyle='#f0bda2';ctx.lineWidth=1.6;
-  ctx.beginPath();
-  ctx.moveTo(26,-17);ctx.lineTo(24,-26);ctx.lineTo(22,-31);
-  ctx.moveTo(24,-25);ctx.lineTo(19,-26);ctx.lineTo(17,-30);
-  ctx.moveTo(29,-16);ctx.lineTo(31,-25);ctx.lineTo(36,-30);
-  ctx.moveTo(31,-24);ctx.lineTo(29,-30);
-  ctx.stroke();
-  ctx.fillStyle='#35212b';ctx.fillRect(31,-12,2,2);
-  ctx.fillStyle='#ff7b92';ctx.shadowColor='#ff6593';ctx.shadowBlur=8;
-  ctx.beginPath();ctx.arc(41,-8,2.7,0,tau);ctx.fill();ctx.shadowBlur=0;
-  ctx.fillStyle='#7d364c';ctx.beginPath();ctx.ellipse(-20,-12,11,10,-.28,0,tau);ctx.fill();
-  ctx.fillStyle='#bc3e59';ctx.beginPath();ctx.ellipse(-7,-13,9,12,-.2,0,tau);ctx.fill();
-  ctx.strokeStyle='#bc3e59';ctx.lineWidth=5;
-  ctx.beginPath();ctx.moveTo(-4,-16);ctx.lineTo(4,-7);ctx.lineTo(17,-12);ctx.stroke();
-  ctx.strokeStyle='#f3c69f';ctx.lineWidth=1;
-  ctx.beginPath();ctx.moveTo(16,-12);ctx.quadraticCurveTo(24,-4,36,-8);ctx.stroke();
-  ctx.fillStyle='#f5d6ca';ctx.beginPath();ctx.arc(-4,-27,6,0,tau);ctx.fill();
-  ctx.fillStyle='#fff2ed';ctx.beginPath();ctx.ellipse(0,-24,5.5,5,.3,0,tau);ctx.fill();
-  ctx.fillStyle='#cf4965';ctx.beginPath();ctx.moveTo(-11,-29);ctx.quadraticCurveTo(-10,-42,-20,-36);ctx.lineTo(-6,-34);ctx.lineTo(1,-30);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='#ffe9de';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-11,-29);ctx.lineTo(1,-30);ctx.stroke();
-  ctx.fillStyle='#ffe9de';ctx.beginPath();ctx.arc(-20,-36,2.3,0,tau);ctx.fill();
+  ctx.translate(x,y+Math.sin(clock*2)*3);
+  ctx.scale(direction,1);
+  ctx.rotate(-.06+Math.sin(clock*1.3)*.045);
+  for(const [along,jitter,brightness] of sleighTrail) {
+    ctx.globalAlpha=(1-along)*(.16+brightness*.42);
+    ctx.fillStyle=brightness>.62?'#ffdeba':'#c8a5ec';
+    ctx.fillRect(-size*(.35+along*.62),size*(.20+jitter*(.10+along*.19)),.8+brightness*1.35,.8+brightness*1.35);
+  }
+  if(sleighArt.complete && sleighArt.naturalWidth) {
+    ctx.globalAlpha=.9;
+    const spriteHeight=size*sleighArt.naturalHeight/sleighArt.naturalWidth;
+    ctx.drawImage(sleighArt,-size/2,-spriteHeight*.62,size,spriteHeight);
+  }
   ctx.restore();
 }
 function drawDeliveries(dt,time) {
@@ -552,12 +572,13 @@ function drawDeliveries(dt,time) {
   if(delivery.age>=delivery.duration) delivery=nextDelivery();
   const {age,duration,direction,lane,wave,phase,slope}=delivery;
   const progress=age/duration;
-  const x=width*(direction===1?progress*1.24-.12:1.12-progress*1.24);
+  const size=Math.max(114,Math.min(205,width*.158));
+  const distance=width+size*1.25;
+  const x=direction===1?progress*distance-size*.625:width+size*.625-progress*distance;
   const y=height*(lane+Math.sin(phase+progress*tau)*wave+slope*(progress-.5));
-  const size=Math.max(.75,Math.min(1.34,width/1030));
   if(age>=delivery.nextGift) {
-    fallingGifts.push({x:x-direction*15*size,y:y+5*size,vx:direction*(9+sample()*21),vy:9+sample()*13,
-      angle:sample()-.5,spin:(sample()-.5)*1.6,size:5+sample()*7,life:0,color:sample()<.5?'#f4a4c2':'#fbd4a7'});
+    fallingGifts.push({x:x-direction*size*.36,y:y+size*.15,vx:direction*(9+sample()*21),vy:9+sample()*13,
+      angle:sample()-.5,spin:(sample()-.5)*1.6,size:8+sample()*7,life:0,color:sample()<.5?'#f4a4c2':'#fbd4a7'});
     delivery.nextGift=age+.62+sample()*1.38;
   }
   for(let i=fallingGifts.length-1;i>=0;i--){
@@ -578,6 +599,7 @@ function drawDeliveries(dt,time) {
     ctx.quadraticCurveTo(r*.62,-r*1.06,r*.13,-r*.77);ctx.lineTo(0,-r*.48);ctx.stroke();
     ctx.restore();
   }
+  giftInbox.disabled=!fallingGifts.some(box=>box.life>.12 && box.x>0 && box.x<width && box.y>0 && box.y<height);
   drawRider(x,y,direction,size,time/1000);
 }
 function frame(time) {
@@ -694,17 +716,22 @@ function frame(time) {
 }
 canvas.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0) return;
-  drag={id:event.pointerId,startX:event.clientX,startY:event.clientY,angle,pitch};
+  drag={id:event.pointerId,startX:event.clientX,startY:event.clientY,angle,pitch,gift:giftAt(event)};
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove', event => {
+  canvas.style.cursor=giftAt(event)?'pointer':'';
   if (drag?.id !== event.pointerId) return;
   angle=drag.angle+(event.clientX-drag.startX)*.012;
   pitch=Math.max(-.43,Math.min(.43,drag.pitch+(event.clientY-drag.startY)*.004));
 });
 canvas.addEventListener('pointerup', event => {
   if (drag?.id !== event.pointerId) return;
-  if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<7 || (stage === 'slide' && event.clientX-drag.startX < -42)) advanceStory();
+  if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<7) {
+    const gift=drag.gift || giftAt(event);
+    if(gift) openGift(gift);
+    else advanceStory();
+  } else if(stage === 'slide' && event.clientX-drag.startX < -42) advanceStory();
   drag=undefined;
 });
 canvas.addEventListener('lostpointercapture', () => { drag=undefined; });
@@ -989,10 +1016,7 @@ window.onYouTubeIframeAPIReady=()=>{
   santaPlayer=new YT.Player('santa-player',{events:{
     onReady:()=>{santaReady=true;updateSanta();},
     onAutoplayBlocked:()=>{
-      if(!wantsMusic)return;
-      wantsMusic=false;
-      syncMusic();
-      updateSanta();
+      if(wantsMusic) document.addEventListener('click',retrySound,{once:true});
     }
   }});
 };
@@ -1005,13 +1029,10 @@ musicControl.addEventListener('click',()=>{
   syncMusic();
   updateSanta();
 });
-toggle.addEventListener('click',()=>{
-  if(!wantsMusic){
-    wantsMusic=true;
-    syncMusic();
-    updateSanta();
-  }
-},{once:true});
+function retrySound() {
+  if(wantsMusic) updateSanta();
+}
+document.addEventListener('click',retrySound,{once:true});
 syncMusic();
 document.addEventListener('keydown', event => {
   if(event.code==='Space' && !event.repeat && event.target===document.body) {
