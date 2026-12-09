@@ -11,17 +11,16 @@
 *{box-sizing:border-box}body{margin:0}main{min-height:100svh;position:relative;display:grid;grid-template-rows:auto 1fr auto;isolation:isolate;overflow:hidden;background:#000}
 canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 .dedication{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
-.greeting{position:absolute;left:66.5%;top:calc(53% + min(8vw,112px));transform:translateX(-50%);margin:0;white-space:nowrap;pointer-events:none;color:#ffe3ee;font:italic clamp(18px,2.5vw,35px)/1.2 Georgia,serif;letter-spacing:.035em;text-shadow:0 0 16px #ff98be80;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
-.greeting.is-visible{opacity:.82;visibility:visible;transition-delay:.2s,0s}
-@media(max-width:680px){.greeting{left:50%;top:calc(61.5% + min(13vw,76px))}}
+.greeting{position:absolute;z-index:1;left:var(--greeting-x,66.5%);top:var(--greeting-y,68%);transform:translate(-50%,-50%);margin:0;white-space:nowrap;pointer-events:none;color:#fff0ef;font:italic clamp(20px,2.7vw,37px)/1.2 Georgia,serif;letter-spacing:.025em;text-shadow:0 1px 8px #000,0 0 20px #ff9ac3a0;opacity:0;visibility:hidden;transition:opacity .26s ease,visibility 0s .26s}
+.greeting.is-visible{opacity:1;visibility:visible;transition-delay:0s}
 @media(prefers-reduced-motion:reduce){.greeting{transition:none}}
 header,footer{margin:0 clamp(20px,5vw,80px);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 0;font-size:14px;color:var(--muted)}
 header{border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);align-self:end}header strong{color:#ffe0a8;font-family:Georgia,serif;letter-spacing:.23em}
 section{align-self:center;pointer-events:none;padding:24px 0;margin-left:clamp(20px,7vw,120px);max-width:34vw}
 h1{font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;margin:0;font-size:clamp(44px,6.1vw,110px);line-height:1.04;letter-spacing:-.03em;font-weight:600}
 section p{color:var(--muted);line-height:1.7;margin:23px 0 26px}
-button{pointer-events:auto;color:inherit;background:#32213f;border:1px solid var(--line);padding:11px 16px;border-radius:32px;font:inherit;cursor:pointer}
-button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggle{background:#ffe0a8;color:#24152e;font-weight:700}#toggle:hover{background:#fff0ca}.controls{display:flex;flex-wrap:wrap;gap:9px}
+button,.music-link{pointer-events:auto;color:inherit;background:#32213f;border:1px solid var(--line);padding:11px 16px;border-radius:32px;font:inherit;cursor:pointer}
+button:hover,button:focus-visible,.music-link:hover,.music-link:focus-visible{border-color:#ffd993;outline-offset:4px}#toggle{background:#ffe0a8;color:#24152e;font-weight:700}#toggle:hover{background:#fff0ca}.controls{display:flex;flex-wrap:wrap;gap:9px}
 @media(max-width:680px){section{align-self:start;max-width:none;margin:0 20px;padding:20px 0}h1{font-size:42px}h1 br{display:none}section p{margin:8px 0 10px;font-size:14px}footer{font-size:12px}header{padding:12px 0}}
 #left-greeting{position:absolute;left:68%;top:47%;transform:translateY(-50%) translateX(18px);opacity:0;visibility:hidden;pointer-events:none;color:#fff0da;font:italic clamp(28px,5.5vw,90px)/1 Georgia,serif;text-shadow:0 0 28px #ffacb78c;transition:opacity .55s,transform .65s,visibility 0s .55s}
 #left-greeting.is-visible{opacity:1;visibility:visible;transform:translateY(-50%);transition-delay:.18s,.18s,0s}
@@ -32,15 +31,7 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 main{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",system-ui,sans-serif}
 header strong{color:#ffe0c1;font-family:inherit;font-size:clamp(12px,2.5vw,19px);font-weight:750;letter-spacing:.025em}
 h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
-#soundtrack{position:absolute;right:clamp(12px,3vw,42px);top:62px;z-index:2;width:214px;padding:6px;border:1px solid #e8b2d766;border-radius:12px;background:#120c1a;color:#ffe6f0;font-size:13px}
-#soundtrack iframe{display:block;border:0;width:100%;height:200px;margin:4px 0}
-#soundtrack a{color:#ffe0a8}
-#soundtrack-caption{display:flex;align-items:center;justify-content:space-between;gap:4px}
-#soundtrack-close{border:0;background:transparent;padding:1px 5px;line-height:1.1}
-#soundtrack.is-compact{width:202px;padding:0;border-radius:8px}
-#soundtrack.is-compact iframe{margin:0}
-#soundtrack.is-compact #soundtrack-caption,#soundtrack.is-compact>a{display:none}
-@media(max-width:680px){#soundtrack{top:auto;bottom:44px;left:10px;right:auto}}
+.music-link{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
@@ -48,20 +39,16 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 <canvas aria-hidden="true"></canvas>
 <video id="hand-preview" muted playsinline hidden aria-hidden="true"></video>
 <p id="dedication" class="dedication" lang="en" aria-hidden="true">APRIL</p>
-<p id="greeting" class="greeting" lang="en" aria-hidden="true">Marry Christmas ❤️</p>
+<p id="greeting" class="greeting" lang="en" aria-hidden="true">Merry Christmas ❤️</p>
 <p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
 <header><strong lang="en">Let’s enter the world of Christmas</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
 <h1 id="title" lang="en">Christmas <br>tree</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
-<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">开启声音</button><button id="hearts" type="button" hidden>下爱心雨</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
+<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><a class="music-link" href="https://www.youtube.com/watch?v=2TEAh5SHZGs" target="_blank" rel="noopener" aria-label="在新标签播放 Santa Tell Me">♫ Santa Tell Me</a><button id="hearts" type="button" hidden>下爱心雨</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
 <footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
-<aside id="soundtrack" hidden aria-label="背景音乐播放器">
-  <div id="soundtrack-caption"><span>Santa Tell Me</span><button id="soundtrack-close" type="button" aria-label="收起播放器">−</button></div>
-  <div id="soundtrack-player"></div>
-  <a href="https://www.youtube.com/watch?v=2TEAh5SHZGs" target="_blank" rel="noopener">在 YouTube 播放</a>
-</aside>
+
 </main>
 <script>
 const canvas = document.querySelector('canvas');
@@ -207,7 +194,10 @@ function resize() {
   baseY = height * (mobile ? .65 : .53);
   baseScale = mobile ? Math.min(width * .465,height * .215) : Math.min(width * .25,height * .36);
   const available = mobile ? width - 32 : width * .62;
-  letterPoints = sampleLetters(Math.max(16,Math.min(158,available / 4.1)));
+  const fontSize = Math.max(16,Math.min(158,available / 4.1));
+  letterPoints = sampleLetters(fontSize);
+  greeting.style.setProperty('--greeting-x',baseX+'px');
+  greeting.style.setProperty('--greeting-y',Math.min(height-74,baseY+fontSize*.65+22)+'px');
 }
 function syncStory() {
   const [label, action, hint] = chapters[stage];
@@ -766,70 +756,6 @@ cameraButton.addEventListener('click', async () => {
   }
 });
 window.addEventListener('pagehide',stopCamera);
-const musicButton = document.querySelector('#music');
-const soundtrack = document.querySelector('#soundtrack');
-const soundtrackPlayer = document.querySelector('#soundtrack-player');
-const trackId = '2TEAh5SHZGs';
-let musicPlayer, musicReady = false, wantsSound = true;
-function syncMusicButton() {
-  musicButton.setAttribute('aria-pressed',String(wantsSound));
-  musicButton.textContent = wantsSound ? '静音音乐' : '开启声音';
-}
-function applyMusicPreference() {
-  if(!musicReady) return;
-  if(wantsSound) musicPlayer.unMute();
-  else musicPlayer.mute();
-  musicPlayer.playVideo();
-}
-window.onYouTubeIframeAPIReady = () => {
-  musicPlayer = new YT.Player('santa-player', {
-    events:{
-      onReady:() => {
-        musicReady = true;
-        applyMusicPreference();
-      },
-      onAutoplayBlocked:() => {
-        if(!wantsSound) return;
-        wantsSound = false;
-        syncMusicButton();
-        applyMusicPreference();
-      }
-    }
-  });
-};
-function mountMusic() {
-  soundtrack.hidden = false;
-  const embed = document.createElement('iframe');
-  embed.id = 'santa-player';
-  embed.title = 'Ariana Grande — Santa Tell Me';
-  embed.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-  embed.allowFullscreen = true;
-  embed.referrerPolicy = 'strict-origin-when-cross-origin';
-  const query = new URLSearchParams({enablejsapi:'1',autoplay:'1',playsinline:'1',loop:'1',playlist:trackId});
-  if(location.origin !== 'null') query.set('origin',location.origin);
-  embed.src = 'https://www.youtube.com/embed/'+trackId+'?'+query;
-  soundtrackPlayer.replaceChildren(embed);
-  const api = document.createElement('script');
-  api.src = 'https://www.youtube.com/iframe_api';
-  api.async = true;
-  document.head.append(api);
-  syncMusicButton();
-}
-musicButton.addEventListener('click', () => {
-  wantsSound = !wantsSound;
-  syncMusicButton();
-  applyMusicPreference();
-});
-document.querySelector('#soundtrack-close').addEventListener('click', () => {
-  soundtrack.classList.add('is-compact');
-});
-toggle.addEventListener('click',() => {
-  if(wantsSound) return;
-  wantsSound = true;
-  syncMusicButton();
-  applyMusicPreference();
-},{once:true});
-mountMusic();
 document.addEventListener('keydown', event => {
   if(event.code==='Space' && !event.repeat && event.target===document.body) {
     event.preventDefault();
