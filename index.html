@@ -28,6 +28,14 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}
 @media(max-width:680px){header,footer{margin-inline:14px;font-size:12px}section{padding-inline:12px}button{padding:7px 10px;font-size:12px}}
 #left-greeting{position:absolute;left:68%;top:47%;transform:translateY(-50%) translateX(18px);opacity:0;visibility:hidden;pointer-events:none;color:#fff0da;font:italic clamp(28px,5.5vw,90px)/1 Georgia,serif;text-shadow:0 0 28px #ffacb78c;transition:opacity .55s,transform .65s,visibility 0s .55s}
 #left-greeting.is-visible{opacity:1;visibility:visible;transform:translateY(-50%);transition-delay:.18s,.18s,0s}
+#left-greeting .korean{display:block;margin-top:.68em;text-align:center;color:#e9c1d7bb;font:400 clamp(15px,1.8vw,28px)/1.25 "Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:.24em;text-shadow:0 0 16px #ed9ec85e;opacity:0;transform:translateY(5px);transition:opacity .8s ease .65s,transform .8s ease .65s}
+#left-greeting.is-visible .korean{opacity:1;transform:translateY(0)}
+.greeting-spark{position:absolute;color:#ffe0a7;font:normal clamp(9px,2vw,30px)/1 Georgia,serif;text-shadow:0 0 8px #ffcc7c,0 0 20px #ff9cc4;animation:greeting-twinkle 3.2s ease-in-out infinite}
+.greeting-spark:nth-of-type(1){top:-10%;left:3%}
+.greeting-spark:nth-of-type(2){top:22%;right:4%;animation-delay:-1.1s}
+.greeting-spark:nth-of-type(3){top:68%;left:-8%;font-size:.24em;animation-delay:-2s}
+@keyframes greeting-twinkle{0%,100%{opacity:.34;transform:scale(.82)}50%{opacity:.92;transform:scale(1.13)}}
+@media(prefers-reduced-motion:reduce){.greeting-spark{animation:none}.korean{transition:none}}
 @media(max-width:680px){#left-greeting{left:62%;top:65%;font-size:clamp(22px,6vw,42px)}}
 #hand-preview{position:absolute;right:clamp(16px,4vw,56px);bottom:58px;width:clamp(85px,15vw,170px);border:1px solid #e9a5ca66;border-radius:12px;background:#151017;transform:scaleX(-1);pointer-events:none;opacity:.82}
 #camera-status{min-height:1.4em;margin:5px 0 0;font-size:12px}
@@ -48,7 +56,7 @@ h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 <video id="hand-preview" muted playsinline hidden aria-hidden="true"></video>
 <p id="dedication" class="dedication" lang="en" aria-hidden="true">APRIL</p>
 <p id="greeting" class="greeting" lang="en" aria-hidden="true">Merry Christmas ❤️</p>
-<p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
+<p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas<span class="greeting-spark" aria-hidden="true">✦</span><span class="greeting-spark" aria-hidden="true">✧</span><span class="greeting-spark" aria-hidden="true">✦</span><span class="korean" lang="ko">사랑해요</span></p>
 <header><strong lang="en">Let’s enter the world of Christmas</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
 <h1 id="title" lang="en">Christmas tree</h1>
