@@ -32,13 +32,15 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 main{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",system-ui,sans-serif}
 header strong{color:#ffe0c1;font-family:inherit;font-size:clamp(12px,2.5vw,19px);font-weight:750;letter-spacing:.025em}
 h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
-#soundtrack{position:absolute;right:clamp(12px,3vw,42px);bottom:60px;z-index:2;width:214px;padding:6px;border:1px solid #e8b2d766;border-radius:12px;background:#120c1a;color:#ffe6f0;font-size:13px}
+#soundtrack{position:absolute;right:clamp(12px,3vw,42px);top:62px;z-index:2;width:214px;padding:6px;border:1px solid #e8b2d766;border-radius:12px;background:#120c1a;color:#ffe6f0;font-size:13px}
 #soundtrack iframe{display:block;border:0;width:100%;height:200px;margin:4px 0}
 #soundtrack a{color:#ffe0a8}
 #soundtrack-caption{display:flex;align-items:center;justify-content:space-between;gap:4px}
 #soundtrack-close{border:0;background:transparent;padding:1px 5px;line-height:1.1}
-@media(max-width:680px){#soundtrack{bottom:44px;right:10px}main:has(#soundtrack:not([hidden])) #hand-preview{bottom:290px}}
-main:has(#soundtrack:not([hidden])) #hand-preview{bottom:300px}
+#soundtrack.is-compact{width:202px;padding:0;border-radius:8px}
+#soundtrack.is-compact iframe{margin:0}
+#soundtrack.is-compact #soundtrack-caption,#soundtrack.is-compact>a{display:none}
+@media(max-width:680px){#soundtrack{top:auto;bottom:44px;left:10px;right:auto}}
 </style>
 </head>
 <body>
@@ -52,11 +54,11 @@ main:has(#soundtrack:not([hidden])) #hand-preview{bottom:300px}
 <section aria-labelledby="title">
 <h1 id="title" lang="en">Christmas <br>tree</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
-<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">开启声音</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
+<div class="controls"><button id="toggle" type="button">打开礼物盒</button><button id="palette" type="button">切换配色</button><button id="pause" type="button" aria-pressed="false">暂停旋转</button><button id="camera" type="button" aria-pressed="false">开启手势</button><button id="music" type="button" aria-pressed="false">开启声音</button><button id="hearts" type="button" hidden>下爱心雨</button><button id="reset" type="button">重新开始</button></div><p id="camera-status" role="status"></p>
 </section>
 <footer><span>鼠标或手指拖动</span><span>空格键推进场景</span></footer>
 <aside id="soundtrack" hidden aria-label="背景音乐播放器">
-  <div id="soundtrack-caption"><span>Santa Tell Me</span><button id="soundtrack-close" type="button" aria-label="关闭播放器">×</button></div>
+  <div id="soundtrack-caption"><span>Santa Tell Me</span><button id="soundtrack-close" type="button" aria-label="收起播放器">−</button></div>
   <div id="soundtrack-player"></div>
   <a href="https://www.youtube.com/watch?v=2TEAh5SHZGs" target="_blank" rel="noopener">在 YouTube 播放</a>
 </aside>
@@ -70,6 +72,7 @@ const status = document.querySelector('#state');
 const dedication = document.querySelector('#dedication');
 const instruction = document.querySelector('#instruction');
 const leftGreeting = document.querySelector('#left-greeting');
+const heartButton = document.querySelector('#hearts');
 const greeting = document.querySelector('#greeting');
 const palettes = [
   ['#ff8abf','#ffdaec','#ffe4b0','#fff4fb','#da9ce4'],
@@ -83,6 +86,7 @@ let spread = 0;
 let stage = 'gift';
 let decorations = 0;
 let decorationTimer;
+let heartRainStart = -Infinity;
 let opening = 0, globe = 1, left = 0;
 let baseX, baseY, baseScale;
 const ornamentDesigns = [
@@ -105,7 +109,7 @@ const chapters = {
   globe: ['水晶球','召唤圣诞树','张开手掌，或点击召唤圣诞树。'],
   decorate: ['装饰圣诞树','挂上装饰','点一次按钮，或用食指向镜头轻点一次，装饰就会逐个亮起。'],
   slide: ['圣诞快乐','把树移向左边','手掌轻扫向左，或移到预览左侧短暂停留。'],
-  finale: ['圣诞快乐','散开粒子','张开手掌散开粒子，握拳让它们重聚。']
+  finale: ['圣诞快乐','散开粒子','比爱心召唤爱心雨。张开手掌散开粒子，握拳重聚。']
 };
 let handAngle, handPitch;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -215,6 +219,7 @@ function syncStory() {
   dedication.setAttribute('aria-hidden', String(!dispersed));
   greeting.setAttribute('aria-hidden', String(!dispersed));
   greeting.classList.toggle('is-visible', dispersed);
+  heartButton.hidden = stage !== 'finale' || dispersed;
   const showLeft = stage === 'finale' && !dispersed;
   leftGreeting.setAttribute('aria-hidden', String(!showLeft));
   leftGreeting.classList.toggle('is-visible', showLeft);
@@ -249,6 +254,7 @@ document.querySelector('#reset').addEventListener('click', () => {
   decorationTimer = undefined;
   stage = 'gift';
   decorations = 0;
+  heartRainStart = -Infinity;
   dispersed = false;
   syncStory();
 });
@@ -399,6 +405,44 @@ function drawStar(x,y,r) {
   ctx.fill();
 }
 let last = 0;
+const heartSprite = document.createElement('canvas');
+heartSprite.width = heartSprite.height = 80;
+const heartInk = heartSprite.getContext('2d');
+const heartGlow = heartInk.createRadialGradient(40,39,0,40,39,37);
+heartGlow.addColorStop(0,'#fd79b24f');
+heartGlow.addColorStop(1,'#fd79b200');
+heartInk.fillStyle=heartGlow;
+heartInk.fillRect(0,0,80,80);
+for(let i=0;i<190;i++) {
+  const t=sample()*tau, fill=.38+.62*Math.sqrt(sample());
+  const x=16*Math.sin(t)**3;
+  const y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+  const size=.75+sample()*1.6;
+  heartInk.fillStyle=i%7===0?'#fff0fa':i%3===0?'#ff93bd':'#ffbad5';
+  heartInk.fillRect(40+x*fill*1.65,38-y*fill*1.55,size,size);
+}
+const fallingHearts = Array.from({length:108},()=>({
+  x:sample(), delay:sample()*6.8, speed:.09+sample()*.15,
+  size:15+sample()**2*39, phase:sample()*tau, sway:8+sample()*30
+}));
+function startHeartRain() {
+  if(stage === 'finale' && !dispersed) heartRainStart=performance.now();
+}
+heartButton.addEventListener('click',startHeartRain);
+function drawHeartRain(time) {
+  const elapsed=(time-heartRainStart)/1000;
+  if(elapsed<0 || elapsed>20) return;
+  for(const heart of fallingHearts) {
+    const age=elapsed-heart.delay;
+    if(age<0) continue;
+    const y=-heart.size + age*heart.speed*height;
+    if(y>height+heart.size) continue;
+    const x=heart.x*width+Math.sin(age*.85+heart.phase)*heart.sway;
+    ctx.globalAlpha=Math.min(1,age*2.6)*(.48+.32*Math.sin(age*2+heart.phase)**2);
+    ctx.drawImage(heartSprite,x-heart.size/2,y-heart.size/2,heart.size,heart.size);
+  }
+  ctx.globalAlpha=1;
+}
 function frame(time) {
   const dt = last ? Math.min(40, time-last) : 16;
   last = time;
@@ -499,6 +543,7 @@ function frame(time) {
     }
   }
   ctx.globalAlpha=1;
+  drawHeartRain(time);
   requestAnimationFrame(frame);
 }
 canvas.addEventListener('pointerdown', event => {
@@ -528,6 +573,7 @@ cameraVideo.playsInline = true;
 let stream, tracker, handFrame;
 let previousVideoTime = -1, lastGestureTime = 0, steadySince = 0, previousGesture;
 let gestureUsed = false, finaleNeedsRelease = false;
+let heartSince, heartLatched = false;
 let trackedStage, swipeAnchor, swipeAt, leftSince, filteredX;
 let pointBaseline, pointDepthBaseline, pointLatched, pointReadySince;
 function resetGestureTracking() {
@@ -633,19 +679,46 @@ function recognizeGesture(hand,time) {
   gestureUsed=true;
   return true;
 }
+function isHeartGesture(hands) {
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  if(hands.length>=2) {
+    const [a,b]=hands;
+    const scale=(distance(a[0],a[9])+distance(b[0],b[9]))*.5;
+    const upper=(a[8].y+b[8].y)*.5, lower=(a[4].y+b[4].y)*.5;
+    return scale>.035 && distance(a[8],b[8])<scale*.72 &&
+      distance(a[4],b[4])<scale*.78 && lower-upper>scale*.22;
+  }
+  const [hand]=hands;
+  if(!hand) return false;
+  const scale=distance(hand[0],hand[9]);
+  return scale>.035 && distance(hand[4],hand[8])<scale*.23 &&
+    Math.max(distance(hand[12],hand[0]),distance(hand[16],hand[0]),distance(hand[20],hand[0]))<scale*1.63;
+}
 function trackHand(time) {
   if (!stream) return;
   if(time-lastGestureTime >= 48 && cameraVideo.readyState >= 2 && cameraVideo.currentTime !== previousVideoTime) {
     lastGestureTime = time;
     previousVideoTime = cameraVideo.currentTime;
-    const [points] = tracker.detectForVideo(cameraVideo,time).landmarks;
+    const hands = tracker.detectForVideo(cameraVideo,time).landmarks;
+    const [points] = hands;
     if (points) {
       if(handAngle === undefined) handAngle = angle;
       handAngle = angle + Math.atan2(Math.sin((.5-points[9].x)*4-angle), Math.cos((.5-points[9].x)*4-angle));
       handPitch = Math.max(-.36,Math.min(.36,(points[9].y-.5)*1.15));
     } else handAngle = undefined;
     const hand = points && measureHand(points);
-    if(recognizeGesture(hand,time)) {
+    const heart = stage==='finale' && !dispersed && isHeartGesture(hands);
+    if(heart) {
+      heartSince ??= time;
+      if(!heartLatched && time-heartSince>=185) {
+        heartLatched=true;
+        startHeartRain();
+      }
+    } else {
+      heartSince=undefined;
+      heartLatched=false;
+    }
+    if(!heart && recognizeGesture(hand,time)) {
       if(stage==='slide') finaleNeedsRelease=hand.pose==='open';
       advanceStory();
     }
@@ -672,7 +745,7 @@ cameraButton.addEventListener('click', async () => {
       tracker = await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(sdk+'/wasm'),{
         baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},
         runningMode:'VIDEO',
-        numHands:1
+        numHands:2
       });
     }
     if (stream !== activeStream) return;
@@ -697,34 +770,26 @@ const musicButton = document.querySelector('#music');
 const soundtrack = document.querySelector('#soundtrack');
 const soundtrackPlayer = document.querySelector('#soundtrack-player');
 const trackId = '2TEAh5SHZGs';
-let musicPlayer, musicReady = false, wantsSound = true, musicClosed = false;
+let musicPlayer, musicReady = false, wantsSound = true;
 function syncMusicButton() {
-  musicButton.setAttribute('aria-pressed',String(wantsSound && !musicClosed));
-  musicButton.textContent = musicClosed ? '播放 Santa Tell Me' : wantsSound ? '静音音乐' : '开启声音';
+  musicButton.setAttribute('aria-pressed',String(wantsSound));
+  musicButton.textContent = wantsSound ? '静音音乐' : '开启声音';
 }
 function applyMusicPreference() {
-  if(!musicReady || musicClosed) return;
+  if(!musicReady) return;
   if(wantsSound) musicPlayer.unMute();
   else musicPlayer.mute();
   musicPlayer.playVideo();
-}
-function hideMusic() {
-  musicClosed = true;
-  wantsSound = false;
-  if(musicReady) musicPlayer.pauseVideo();
-  soundtrack.hidden = true;
-  syncMusicButton();
 }
 window.onYouTubeIframeAPIReady = () => {
   musicPlayer = new YT.Player('santa-player', {
     events:{
       onReady:() => {
         musicReady = true;
-        if(musicClosed) musicPlayer.pauseVideo();
-        else applyMusicPreference();
+        applyMusicPreference();
       },
       onAutoplayBlocked:() => {
-        if(musicClosed || !wantsSound) return;
+        if(!wantsSound) return;
         wantsSound = false;
         syncMusicButton();
         applyMusicPreference();
@@ -751,17 +816,15 @@ function mountMusic() {
   syncMusicButton();
 }
 musicButton.addEventListener('click', () => {
-  if(musicClosed) {
-    musicClosed = false;
-    wantsSound = true;
-    soundtrack.hidden = false;
-  } else wantsSound = !wantsSound;
+  wantsSound = !wantsSound;
   syncMusicButton();
   applyMusicPreference();
 });
-document.querySelector('#soundtrack-close').addEventListener('click',hideMusic);
+document.querySelector('#soundtrack-close').addEventListener('click', () => {
+  soundtrack.classList.add('is-compact');
+});
 toggle.addEventListener('click',() => {
-  if(musicClosed || wantsSound) return;
+  if(wantsSound) return;
   wantsSound = true;
   syncMusicButton();
   applyMusicPreference();
