@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="可旋转、散开和重聚的 3D 粒子圣诞树">
 <title>量子圣诞树</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap">
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#000;color:#fff0e4;--muted:#cdb9d7;--line:#d3a8ce45}
 *{box-sizing:border-box}body{margin:0}main{min-height:100svh;position:relative;display:grid;grid-template-rows:auto 1fr auto;isolation:isolate;overflow:hidden;background:#000}
@@ -28,6 +29,9 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 #hand-preview{position:absolute;right:clamp(16px,4vw,56px);bottom:58px;width:clamp(85px,15vw,170px);border:1px solid #e9a5ca66;border-radius:12px;background:#151017;transform:scaleX(-1);pointer-events:none;opacity:.82}
 #camera-status{min-height:1.5em;margin:12px 0 0;font-size:13px}
 @media(max-width:680px){button{padding:8px 12px;font-size:13px}#camera-status{margin-top:5px}}
+main{font-family:ui-rounded,"Hiragino Maru Gothic ProN","PingFang SC",system-ui,sans-serif}
+header strong{color:#ffe0c1;font-family:inherit;font-size:clamp(12px,2.5vw,19px);font-weight:750;letter-spacing:.025em}
+h1{font-family:inherit;font-weight:750;letter-spacing:.005em}
 </style>
 </head>
 <body>
@@ -37,7 +41,7 @@ button:hover,button:focus-visible{border-color:#ffd993;outline-offset:4px}#toggl
 <p id="dedication" class="dedication" lang="en" aria-hidden="true">APRIL</p>
 <p id="greeting" class="greeting" lang="en" aria-hidden="true">Marry Christmas ❤️</p>
 <p id="left-greeting" lang="en" aria-hidden="true">Merry<br>Christmas</p>
-<header><strong>NOËL</strong><span id="state" aria-live="polite">礼物盒</span></header>
+<header><strong lang="en">Let’s enter the world of Christmas</strong><span id="state" aria-live="polite">礼物盒</span></header>
 <section aria-labelledby="title">
 <h1 id="title">量子<br>圣诞树</h1>
 <p id="instruction">比耶打开礼物盒，也可以点击开盒。</p>
@@ -150,18 +154,22 @@ for (const ornament of ornaments) {
   }
 }
 let letterPoints = [];
+let scriptReady = false;
 function sampleLetters(fontSize) {
   const mask = document.createElement('canvas');
   mask.width = Math.ceil(fontSize * 4.1);
   mask.height = Math.ceil(fontSize * 1.35);
   const ink = mask.getContext('2d', {willReadFrequently:true});
-  ink.font = 'italic ' + fontSize + 'px Georgia, serif';
+  ink.font = fontSize + 'px ' + (scriptReady ? '"Pinyon Script", cursive' : '"Snell Roundhand", "Apple Chancery", cursive');
+  ink.lineWidth = Math.max(.65, fontSize*.009);
+  ink.lineJoin = 'round';
   ink.textAlign = 'center';
   ink.textBaseline = 'middle';
-  ink.fillText(dedication.textContent, mask.width / 2, mask.height / 2);
+  ink.fillText(dedication.textContent, mask.width / 2, mask.height / 2, mask.width*.94);
+  ink.strokeText(dedication.textContent, mask.width / 2, mask.height / 2, mask.width*.94);
   const {data} = ink.getImageData(0,0,mask.width,mask.height);
   const points = [];
-  const gap = Math.max(2.2,fontSize / 47);
+  const gap = Math.max(1.9,fontSize / 58);
   for(let y=0;y<mask.height;y+=gap) {
     for(let x=0;x<mask.width;x+=gap) {
       if(data[(Math.floor(y)*mask.width+Math.floor(x))*4+3]<150) continue;
@@ -243,12 +251,28 @@ for(let i=0;i<640;i++){
   const x=sample()*1.84-.92,y=sample()*1.45-.75;
   giftPoints.push({x,y,layer:0,color:'#f789bd',phase:sample()*tau,drift:sample()-.5,spark:sample()*.34});
 }
+for(let i=0;i<1600;i++) {
+  const u=sample(), v=sample(), face=i%3;
+  const x=face===0?-.64+1.06*u:face===1?.42+.33*u:-.7+1.16*u+.34*v;
+  const y=face===0?-.18+.82*v:face===1?-.18-.19*u+.82*v:-.28-.2*v;
+  const ribbon=face===0 && Math.abs(x+.08)<.07;
+  giftPoints.push({x,y,layer:face===2?1:0,color:ribbon?'#ffe1ab':face===1?'#d785ee':'#fd9ebd',phase:sample()*tau,drift:sample()-.5,spark:(ribbon?.7:.27)*sample()});
+}
+const giftOrbit = Array.from({length:185},()=>[sample()*tau,sample(),sample()]);
 function drawGift(x,y,r,open,clock) {
   const glow=sprites[0][0];
   ctx.save();
   ctx.translate(x,y+r*.12);
-  ctx.globalAlpha=(1-open)*.62;
+  ctx.globalAlpha=(1-open)*.46;
   ctx.drawImage(glow,-r*1.45,-r*1.24,r*2.9,r*2.75);
+  ctx.drawImage(glow,-r*1.48,r*.38,r*2.96,r*.64);
+  ctx.fillStyle='#ffd1eb';
+  for(const [phase,radius,spark] of giftOrbit) {
+    const angle=phase+clock*(.19+radius*.18);
+    const distance=r*(.85+radius*.67+open*.38);
+    ctx.globalAlpha=(1-open)*(.18+spark*.54);
+    ctx.fillRect(Math.cos(angle)*distance,r*.63+Math.sin(angle)*distance*.24,.7+spark*1.05,.7+spark*1.05);
+  }
   ctx.globalCompositeOperation='lighter';
   for (const point of giftPoints) {
     const fly=open*open;
@@ -342,7 +366,7 @@ function frame(time) {
     const py=(y+clock*(.007+speed*.016))%1*height;
     ctx.fillRect(x*width,py,1+size*1.7,1+size*1.7);
   }
-  if(opening < .995) drawGift(baseX,baseY,baseScale*.56,opening,clock);
+  if(opening < .995) drawGift(baseX,baseY,baseScale*.66,opening,clock);
   if(opening*globe > .005) drawGlobe(baseX,baseY,baseScale*.71,opening*globe,clock);
   const sceneAlpha = opening;
   const cos=Math.cos(angle),sin=Math.sin(angle),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -664,6 +688,11 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize',resize);
 resize();
+document.fonts?.load('72px "Pinyon Script"','APRIL').then(fonts => {
+  if (!fonts.length) return;
+  scriptReady = true;
+  resize();
+}).catch(() => {});
 syncStory();
 syncPause();
 requestAnimationFrame(frame);
